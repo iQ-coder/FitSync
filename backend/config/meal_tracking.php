@@ -1,5 +1,5 @@
 <?php
 
 return [
-    'timezone' => 'Asia/Damascus',
+    'timezone' => env('FITSYNC_TIMEZONE', 'Asia/Damascus'),
 ];

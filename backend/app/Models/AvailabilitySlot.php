@@ -1,0 +1,135 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class AvailabilitySlot extends Model
+{
+    protected $primaryKey = 'slot_id';
+
+    protected $fillable = [
+        'trainer_id', 'nutritionist_id', 'gym_id', 'start_time', 'end_time',
+        'session_mode', 'capacity', 'booked_count', 'price', 'status',
+    ];
+
+    protected $casts = [
+        'start_time' => 'datetime',
+        'end_time' => 'datetime',
+        'capacity' => 'integer',
+        'booked_count' => 'integer',
+        'price' => 'decimal:2',
+    ];
+
+    public function trainer(): BelongsTo
+    {
+        return $this->belongsTo(Trainer::class, 'trainer_id', 'trainer_id');
+    }
+
+    public function nutritionist(): BelongsTo
+    {
+        return $this->belongsTo(Nutritionist::class, 'nutritionist_id', 'nutritionist_id');
+    }
+
+    public function gym(): BelongsTo
+    {
+        return $this->belongsTo(Gym::class, 'gym_id', 'gym_id');
+    }
+
+    public function bookings(): HasMany
+    {
+        return $this->hasMany(Booking::class, 'slot_id', 'slot_id');
+    }
+
+    /** Open, in the future and with at least one free seat. */
+    public function scopeBookable(Builder $query): Builder
+    {
+        return $query->where('status', 'open')
+            ->where('start_time', '>', now())
+            ->whereColumn('booked_count', '<', 'capacity');
+    }
+
+    /** Slots owned by the given provider user. */
+    public function scopeOwnedBy(Builder $query, User $user): Builder
+    {
+        return match ($user->role) {
+            User::ROLE_TRAINER => $query->where('trainer_id', $user->trainer?->trainer_id ?? 0),
+            User::ROLE_NUTRITIONIST => $query->where('nutritionist_id', $user->nutritionist?->nutritionist_id ?? 0),
+            User::ROLE_GYM_OWNER => $query->whereIn(
+                'gym_id',
+                Gym::where('gym_owner_id', $user->gymOwner?->gym_owner_id ?? 0)->select('gym_id')
+            ),
+            default => $query->whereRaw('1 = 0'),
+        };
+    }
+
+    public function seatsLeft(): int
+    {
+        return max(0, $this->capacity - $this->booked_count);
+    }
+
+    public function sessionType(): string
+    {
+        return match (true) {
+            $this->trainer_id !== null => 'training',
+            $this->nutritionist_id !== null => 'consultation',
+            default => 'gym_session',
+        };
+    }
+
+    /** Price of one seat: the slot override or the provider's default. */
+    public function effectivePrice(): float
+    {
+        if ($this->price !== null) {
+            return (float) $this->price;
+        }
+
+        return (float) match (true) {
+            $this->trainer_id !== null => $this->trainer?->session_price,
+            $this->nutritionist_id !== null => $this->nutritionist?->session_price,
+            default => $this->gym?->session_price,
+        };
+    }
+
+    /** The user who owns this slot (trainer / nutritionist / gym owner). */
+    public function providerUser(): ?User
+    {
+        return match (true) {
+            $this->trainer_id !== null => $this->trainer?->user,
+            $this->nutritionist_id !== null => $this->nutritionist?->user,
+            default => $this->gym?->owner?->user,
+        };
+    }
+
+    public function providerName(): ?string
+    {
+        return match (true) {
+            $this->trainer_id !== null => $this->trainer?->user?->name,
+            $this->nutritionist_id !== null => $this->nutritionist?->user?->name,
+            default => $this->gym?->name,
+        };
+    }
+
+    public function toApiArray(): array
+    {
+        return [
+            'slot_id' => $this->slot_id,
+            'trainer_id' => $this->trainer_id,
+            'nutritionist_id' => $this->nutritionist_id,
+            'gym_id' => $this->gym_id,
+            'session_type' => $this->sessionType(),
+            'provider_name' => $this->providerName(),
+            'start_time' => $this->start_time?->toIso8601String(),
+            'end_time' => $this->end_time?->toIso8601String(),
+            'session_mode' => $this->session_mode,
+            'capacity' => $this->capacity,
+            'booked_count' => $this->booked_count,
+            'seats_left' => $this->seatsLeft(),
+            'price' => $this->effectivePrice(),
+            'status' => $this->status,
+        ];
+    }
+}
