@@ -76,6 +76,12 @@ class MealTrackingSeeder extends Seeder
             config('meal_tracking.timezone')
         )->startOfDay();
 
+        // DemoSeeder replaces this plan with a full one; never create a second,
+        // overlapping active plan (the meal summary needs a single target).
+        if ($athlete->nutritionPlans()->where('title', '!=', 'Demo Nutrition Plan')->exists()) {
+            return;
+        }
+
         $plan = NutritionPlan::updateOrCreate(
             [
                 'athlete_id' => $athlete->athlete_id,

@@ -8,11 +8,14 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        // Reference data (every environment)
         $this->call(FoodSeeder::class);
+        $this->call(ExerciseSeeder::class);
 
-        // المستخدمين التجريبيين: local/testing فقط
+        // Demo accounts and sample data: local/testing only
         if (app()->environment('local', 'testing')) {
             $this->call(MealTrackingSeeder::class);
+            $this->call(DemoSeeder::class);
         }
     }
 }
