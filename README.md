@@ -22,6 +22,7 @@ FitSync is a fitness platform built as a junior project at Al-Sham Private Unive
   - Medical conditions are encrypted at rest (AES-256 via Laravel's `encrypted` cast).
 - **Discovery and booking**
   - Search and filter trainers, nutritionists and gyms. Profiles, reviews and ratings.
+  - **Gyms near me:** a map of real gyms around the user (or around a chosen Syrian city), from OpenStreetMap, together with the FitSync gyms that can be booked online.
   - Time slots and booking with an online card or cash payment.
   - When a slot is full, FitSync suggests other slots.
   - Online sessions take place in Jitsi video rooms, with chat as a fallback.
@@ -80,6 +81,10 @@ FitSync settings in `.env`:
 | `FITSYNC_OTP_EXPOSE` | `false` | **Development only.** Returns the OTP code in the API response, so the demo runs without a mail server. It only works when `APP_ENV` is `local`. `.env.example` turns it on for the demo. |
 | `FITSYNC_PASSWORD_MAX_AGE_DAYS` | `180` | Password expiry |
 | `FITSYNC_VIDEO_BASE_URL` | `https://meet.jit.si` | Video room host |
+| `FITSYNC_NOMINATIM_URL` | `https://nominatim.openstreetmap.org/search` | Main source for "Gyms near me" |
+| `FITSYNC_OVERPASS_URLS` | two public Overpass servers | Backup sources, comma-separated, tried in order |
+
+"Gyms near me" needs the server to make HTTPS requests. If PHP reports *cURL error 60 (SSL certificate)*, point `curl.cainfo` and `openssl.cafile` in `php.ini` at a CA bundle, for example `C:\Program Files\Git\mingw64\etc\ssl\certs\ca-bundle.crt`. XAMPP's PHP already ships one.
 
 Without `FITSYNC_OTP_EXPOSE`, configure `MAIL_*` so that codes are emailed. With the default `MAIL_MAILER=log`, codes are written to `storage/logs/laravel.log`.
 
@@ -139,5 +144,7 @@ Every demo account uses the password **`DemoPassword!123`**.
 ## Differences from the original ERD
 
 - The notifications table is called `user_notifications`, so that it does not clash with Laravel's built-in `notifications` table.
+- `gyms.latitude` and `gyms.longitude` were added, so gyms can be shown on the map.
+- `foods.brand` was added for packaged products such as Hawa Al Sham and New Park.
 - `payment.membership_id` was added, so that gym membership fees go through the same payments and invoices as bookings.
 - The existing `progress_*` tables, which hold body measurements and goals, were kept alongside the new workout-logging tables.

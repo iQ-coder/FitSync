@@ -8,6 +8,7 @@ use App\Models\Gym;
 use App\Models\Nutritionist;
 use App\Models\Review;
 use App\Models\Trainer;
+use App\Services\NearbyGyms;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -91,6 +92,31 @@ class DirectoryController extends Controller
             : $gyms->sortByDesc(fn ($g) => [$g['rating'] ?? 0, $g['reviews_count']]);
 
         return response()->json(['data' => $gyms->values()]);
+    }
+
+    /**
+     * Gyms near a point: FitSync gyms plus real gyms from OpenStreetMap.
+     * GET /api/gyms/nearby?lat=33.51&lng=36.28&radius_km=5
+     */
+    public function nearbyGyms(Request $request, NearbyGyms $nearby): JsonResponse
+    {
+        $max = config('fitsync.places.max_radius_km', 25);
+        $data = $request->validate([
+            'lat' => ['required', 'numeric', 'between:-90,90'],
+            'lng' => ['required', 'numeric', 'between:-180,180'],
+            'radius_km' => ['nullable', 'numeric', 'min:0.5', "max:{$max}"],
+        ]);
+
+        $radius = (float) ($data['radius_km'] ?? 5);
+        $result = $nearby->find((float) $data['lat'], (float) $data['lng'], $radius);
+
+        return response()->json([
+            'data' => $result['gyms'],
+            'radius_km' => $radius,
+            // false = OpenStreetMap could not be reached; only FitSync gyms are listed.
+            'external_ok' => $result['external_ok'],
+            'attribution' => 'Gym data © OpenStreetMap contributors',
+        ]);
     }
 
     public function trainer(string $id): JsonResponse
