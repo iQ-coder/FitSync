@@ -1,0 +1,224 @@
+import { useState } from 'react'
+import api, { errorMessage } from '../services/api'
+import { useAuth } from '../lib/auth'
+import { useNotify } from '../lib/notify'
+import { usePrefs } from '../lib/prefs'
+import { navigate } from '../lib/router'
+import { Badge, Button, Field, Modal, StarInput, StatusBadge, Textarea } from './ui'
+
+const TYPE_ICONS = { training: '🏋', consultation: '◉', gym_session: '⌂' }
+
+export default function BookingCard({ booking, onChange, compact }) {
+  const { user } = useAuth()
+  const { t, dateTime, time, money } = usePrefs()
+  const { toast } = useNotify()
+  const [busy, setBusy] = useState(null)
+  const [reviewOpen, setReviewOpen] = useState(false)
+  const [rejectOpen, setRejectOpen] = useState(false)
+  const [cancelOpen, setCancelOpen] = useState(false)
+  const [rating, setRating] = useState(5)
+  const [text, setText] = useState('')
+
+  const isAthlete = user?.role === 'athlete'
+  const b = booking
+  const otherName = isAthlete ? b.provider_name : b.athlete?.name
+  const otherUserId = isAthlete ? b.provider_user_id : b.athlete?.user_id
+  const active = ['pending', 'confirmed'].includes(b.status)
+  const started = new Date(b.scheduled_at) <= new Date()
+  const ended = new Date(b.ends_at) < new Date()
+
+  const act = async (key, fn, success) => {
+    setBusy(key)
+    try {
+      const res = await fn()
+      if (success) toast(t(success))
+      onChange?.()
+      return res
+    } catch (e) {
+      toast(t(errorMessage(e)), 'error')
+      return null
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const join = async () => {
+    setBusy('join')
+    try {
+      const res = await api.post(`/bookings/${b.booking_id}/join`)
+      window.open(res.data.meeting_link, '_blank', 'noopener')
+      onChange?.()
+    } catch (e) {
+      if (e.response?.status === 423) {
+        toast(t('The session has not started yet. You can join from {time}.', { time: time(e.response.data.opens_at) }), 'info')
+      } else {
+        toast(t(errorMessage(e)), 'error')
+      }
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const fallback = async () => {
+    const res = await act('chat', () => api.post(`/bookings/${b.booking_id}/fallback-chat`))
+    if (res) navigate(`/messages?user=${res.data.chat_user_id}`)
+  }
+
+  return (
+    <div className={`booking ${compact ? 'booking-compact' : ''}`}>
+      <div className="booking-icon">{TYPE_ICONS[b.session_type] || '◷'}</div>
+      <div className="booking-main">
+        <div className="booking-title">
+          <strong>{otherName}</strong>
+          <StatusBadge status={b.status} />
+          <Badge tone={b.session_mode === 'online' ? 'blue' : 'gray'}>{t(b.session_mode === 'online' ? 'Online' : 'In person')}</Badge>
+          {b.fallback_to_chat && <Badge tone="yellow">{t('Continued in chat')}</Badge>}
+        </div>
+        <div className="booking-meta">
+          <span>
+            {dateTime(b.scheduled_at)} – {time(b.ends_at)}
+          </span>
+          <span>{t(b.session_type === 'consultation' ? 'Consultation' : b.session_type === 'gym_session' ? 'Gym session' : 'Training session')}</span>
+          {!compact && (
+            <span>
+              {money(b.price)}
+              {b.payment && (
+                <>
+                  {' · '}
+                  {t(b.payment.method === 'card' ? 'Card' : 'Pay on arrival')} · <StatusBadge status={b.payment.status} />
+                </>
+              )}
+            </span>
+          )}
+          {b.cancel_reason && <span className="muted">“{b.cancel_reason}”</span>}
+        </div>
+      </div>
+
+      {!compact && (
+        <div className="booking-actions">
+          {b.session_mode === 'online' && b.status === 'confirmed' && !ended && (
+            <Button size="sm" onClick={join} busy={busy === 'join'}>
+              {t(b.started_at ? 'Rejoin video' : 'Join video')}
+            </Button>
+          )}
+          {b.session_mode === 'online' && b.status === 'confirmed' && b.started_at && !ended && (
+            <Button size="sm" variant="ghost" onClick={fallback} busy={busy === 'chat'}>
+              {t('Video failed? Use chat')}
+            </Button>
+          )}
+
+          {!isAthlete && b.status === 'pending' && (
+            <>
+              <Button size="sm" onClick={() => act('accept', () => api.post(`/bookings/${b.booking_id}/accept`), 'Booking accepted.')} busy={busy === 'accept'}>
+                {t('Accept')}
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setRejectOpen(true)}>
+                {t('Reject')}
+              </Button>
+            </>
+          )}
+          {!isAthlete && b.payment?.method === 'cash' && b.payment?.status === 'pending' && ['confirmed', 'completed'].includes(b.status) && (
+            <Button size="sm" variant="ghost" onClick={() => act('paid', () => api.post(`/bookings/${b.booking_id}/mark-paid`), 'Payment recorded and invoice issued.')} busy={busy === 'paid'}>
+              {t('Mark cash received')}
+            </Button>
+          )}
+          {!isAthlete && b.status === 'confirmed' && started && (
+            <Button size="sm" variant="ghost" onClick={() => act('complete', () => api.post(`/bookings/${b.booking_id}/complete`), 'Session marked as completed.')} busy={busy === 'complete'}>
+              {t('Mark completed')}
+            </Button>
+          )}
+
+          {isAthlete && b.can_review && (
+            <Button size="sm" onClick={() => setReviewOpen(true)}>
+              {t('Rate session')}
+            </Button>
+          )}
+          {otherUserId && (
+            <Button size="sm" variant="subtle" onClick={() => navigate(`/messages?user=${otherUserId}`)}>
+              {t('Message')}
+            </Button>
+          )}
+          {active && !started && (
+            <Button size="sm" variant="danger" onClick={() => setCancelOpen(true)}>
+              {t('Cancel')}
+            </Button>
+          )}
+        </div>
+      )}
+
+      <Modal
+        open={reviewOpen}
+        title={t('Rate your session')}
+        onClose={() => setReviewOpen(false)}
+        footer={
+          <Button
+            busy={busy === 'review'}
+            onClick={async () => {
+              const res = await act('review', () => api.post('/reviews', { booking_id: b.booking_id, rating, comment: text || null }), 'Thank you for your review!')
+              if (res) setReviewOpen(false)
+            }}
+          >
+            {t('Submit review')}
+          </Button>
+        }
+      >
+        <div className="stack">
+          <StarInput value={rating} onChange={setRating} />
+          <Field label={t('Comment (optional)')}>
+            <Textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} />
+          </Field>
+        </div>
+      </Modal>
+
+      <ReasonModal
+        open={rejectOpen}
+        title={t('Reject booking')}
+        label={t('Reason (shown to the athlete)')}
+        confirm={t('Reject')}
+        busy={busy === 'reject'}
+        onClose={() => setRejectOpen(false)}
+        onConfirm={async (reason) => {
+          const res = await act('reject', () => api.post(`/bookings/${b.booking_id}/reject`, { reason: reason || null }), 'Booking rejected.')
+          if (res) setRejectOpen(false)
+        }}
+      />
+
+      <ReasonModal
+        open={cancelOpen}
+        title={t('Cancel booking')}
+        label={t('Reason (optional)')}
+        confirm={t('Cancel booking')}
+        note={isAthlete && b.payment?.method === 'card' && b.payment?.status === 'paid' ? t('Your card payment will be refunded.') : null}
+        busy={busy === 'cancel'}
+        onClose={() => setCancelOpen(false)}
+        onConfirm={async (reason) => {
+          const res = await act('cancel', () => api.post(`/bookings/${b.booking_id}/cancel`, { reason: reason || null }), 'Booking cancelled.')
+          if (res) setCancelOpen(false)
+        }}
+      />
+    </div>
+  )
+}
+
+function ReasonModal({ open, title, label, confirm, note, busy, onClose, onConfirm }) {
+  const [reason, setReason] = useState('')
+  return (
+    <Modal
+      open={open}
+      title={title}
+      onClose={onClose}
+      footer={
+        <Button variant="danger" busy={busy} onClick={() => onConfirm(reason.trim())}>
+          {confirm}
+        </Button>
+      }
+    >
+      <div className="stack">
+        {note && <p className="muted">{note}</p>}
+        <Field label={label}>
+          <Textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={255} />
+        </Field>
+      </div>
+    </Modal>
+  )
+}

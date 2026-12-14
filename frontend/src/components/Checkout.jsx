@@ -1,0 +1,233 @@
+import { useState } from 'react'
+import api, { errorMessage } from '../services/api'
+import { useNotify } from '../lib/notify'
+import { usePrefs } from '../lib/prefs'
+import { navigate } from '../lib/router'
+import { Alert, Button, Field, Input, Modal } from './ui'
+
+const emptyCard = { name: '', number: '', expiry: '', cvc: '' }
+
+function cardPayload(card) {
+  const [mm, yy] = card.expiry.split('/').map((s) => s.trim())
+  const year = Number(yy)
+  return {
+    name: card.name || null,
+    number: card.number.replace(/\s+/g, ''),
+    exp_month: Number(mm),
+    exp_year: year < 100 ? 2000 + year : year,
+    cvc: card.cvc,
+  }
+}
+
+function formatNumber(value) {
+  return value
+    .replace(/\D/g, '')
+    .slice(0, 19)
+    .replace(/(.{4})/g, '$1 ')
+    .trim()
+}
+
+/** Card or pay-on-arrival selector. */
+export function PaymentFields({ method, setMethod, card, setCard, cashLabel }) {
+  const { t } = usePrefs()
+  return (
+    <div className="stack">
+      <div className="pay-methods">
+        <button type="button" className={`pay-method ${method === 'card' ? 'active' : ''}`} onClick={() => setMethod('card')}>
+          <strong>💳 {t('Card')}</strong>
+          <span>{t('Pay now, confirmed instantly')}</span>
+        </button>
+        <button type="button" className={`pay-method ${method === 'cash' ? 'active' : ''}`} onClick={() => setMethod('cash')}>
+          <strong>💵 {t(cashLabel || 'Pay on arrival')}</strong>
+          <span>{t('Reserve now, pay at the venue')}</span>
+        </button>
+      </div>
+      {method === 'card' && (
+        <div className="stack">
+          <Field label={t('Name on card')}>
+            <Input value={card.name} onChange={(e) => setCard({ ...card, name: e.target.value })} autoComplete="cc-name" />
+          </Field>
+          <Field label={t('Card number')}>
+            <Input
+              value={card.number}
+              onChange={(e) => setCard({ ...card, number: formatNumber(e.target.value) })}
+              inputMode="numeric"
+              autoComplete="cc-number"
+              placeholder="4242 4242 4242 4242"
+              required
+            />
+          </Field>
+          <div className="grid grid-2">
+            <Field label={t('Expiry (MM/YY)')}>
+              <Input
+                value={card.expiry}
+                onChange={(e) => {
+                  const v = e.target.value.replace(/[^\d]/g, '').slice(0, 4)
+                  setCard({ ...card, expiry: v.length > 2 ? `${v.slice(0, 2)}/${v.slice(2)}` : v })
+                }}
+                placeholder="12/29"
+                autoComplete="cc-exp"
+                required
+              />
+            </Field>
+            <Field label="CVC">
+              <Input
+                value={card.cvc}
+                onChange={(e) => setCard({ ...card, cvc: e.target.value.replace(/\D/g, '').slice(0, 4) })}
+                inputMode="numeric"
+                autoComplete="cc-csc"
+                placeholder="123"
+                required
+              />
+            </Field>
+          </div>
+          <p className="muted small">🔒 {t('Test mode: use 4242 4242 4242 4242. Only the last 4 digits are stored.')}</p>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Booking checkout for an availability slot (use case "Book Training & Payment"). */
+export function BookSlotModal({ slot, providerName, onClose, onBooked }) {
+  const { t, dateTime, time, money } = usePrefs()
+  const { toast } = useNotify()
+  const [method, setMethod] = useState('card')
+  const [card, setCard] = useState(emptyCard)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  const [alternatives, setAlternatives] = useState(null)
+  const [current, setCurrent] = useState(slot)
+
+  if (!slot) return null
+
+  const submit = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      const res = await api.post('/bookings', {
+        slot_id: current.slot_id,
+        payment_method: method,
+        ...(method === 'card' ? { card: cardPayload(card) } : {}),
+      })
+      toast(t(res.data.message))
+      onBooked?.(res.data.data)
+      onClose()
+      navigate('/bookings')
+    } catch (e) {
+      if (e.response?.status === 409 && e.response.data.alternatives) {
+        setAlternatives(e.response.data.alternatives)
+      }
+      setError(errorMessage(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal
+      open
+      title={t('Book session')}
+      onClose={onClose}
+      footer={
+        <Button onClick={submit} busy={busy}>
+          {method === 'card' ? t('Pay {amount}', { amount: money(current.price) }) : t('Send request')}
+        </Button>
+      }
+    >
+      <div className="stack">
+        <div className="summary-box">
+          <strong>{providerName || current.provider_name}</strong>
+          <span>
+            {dateTime(current.start_time)} – {time(current.end_time)}
+          </span>
+          <span>
+            {t(current.session_mode === 'online' ? 'Online (video)' : 'In person')} · {money(current.price)}
+          </span>
+        </div>
+        <PaymentFields method={method} setMethod={setMethod} card={card} setCard={setCard} />
+        {error && <Alert tone="error">{t(error)}</Alert>}
+        {alternatives && (
+          <div className="stack">
+            <strong>{t('Other available sessions')}</strong>
+            {alternatives.length === 0 && <p className="muted">{t('No alternatives right now. Please try another day.')}</p>}
+            {alternatives.map((a) => (
+              <button
+                type="button"
+                key={a.slot_id}
+                className="slot-pick"
+                onClick={() => {
+                  setCurrent(a)
+                  setAlternatives(null)
+                  setError(null)
+                }}
+              >
+                <strong>{a.provider_name}</strong>
+                <span>
+                  {dateTime(a.start_time)} · {money(a.price)} · {t('{n} seats left', { n: a.seats_left })}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </Modal>
+  )
+}
+
+/** Gym membership purchase. */
+export function MembershipModal({ gym, option, onClose, onDone }) {
+  const { t, money } = usePrefs()
+  const { toast } = useNotify()
+  const [method, setMethod] = useState('card')
+  const [card, setCard] = useState(emptyCard)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+
+  if (!option) return null
+
+  const submit = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      const res = await api.post('/memberships', {
+        gym_id: gym.gym_id ?? gym.id,
+        membership_type: option.membership_type,
+        payment_method: method,
+        ...(method === 'card' ? { card: cardPayload(card) } : {}),
+      })
+      toast(t(res.data.message))
+      onDone?.()
+      onClose()
+    } catch (e) {
+      setError(errorMessage(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal
+      open
+      title={t('Buy membership')}
+      onClose={onClose}
+      footer={
+        <Button onClick={submit} busy={busy}>
+          {method === 'card' ? t('Pay {amount}', { amount: money(option.price) }) : t('Reserve')}
+        </Button>
+      }
+    >
+      <div className="stack">
+        <div className="summary-box">
+          <strong>{gym.name}</strong>
+          <span>
+            {t(option.membership_type.charAt(0).toUpperCase() + option.membership_type.slice(1))} · {t('{n} months', { n: option.months })}
+          </span>
+          <span>{money(option.price)}</span>
+        </div>
+        <PaymentFields method={method} setMethod={setMethod} card={card} setCard={setCard} cashLabel="Pay at the desk" />
+        {error && <Alert tone="error">{t(error)}</Alert>}
+      </div>
+    </Modal>
+  )
+}

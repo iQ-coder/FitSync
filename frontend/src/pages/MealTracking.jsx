@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import api from '../services/api'
+import { todayISO } from '../lib/prefs'
 
-import Sidebar from '../components/Sidebar'
 import NutritionSummary from '../components/NutritionSummary'
 import MacroProgress from '../components/MacroProgress'
 import HydrationTracker from '../components/HydrationTracker'
@@ -16,9 +16,9 @@ const mealTemplates = [
 
 const pad = (n) => String(n).padStart(2, '0')
 
+// Platform day (Asia/Damascus), so the diary matches the server's "today".
 function getToday() {
-  const d = new Date()
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+  return todayISO()
 }
 function shiftDate(iso, days) {
   const [y, m, d] = iso.split('-').map(Number)
@@ -50,12 +50,8 @@ function nowWithOffset() {
 function consumedAtFor(dateISO) {
   if (dateISO === getToday()) return nowWithOffset()
 
-  const d = new Date()
-  const offset = -d.getTimezoneOffset()
-  const sign = offset >= 0 ? '+' : '-'
-  const abs = Math.abs(offset)
-
-  return `${dateISO}T12:00:00${sign}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`
+  // Midday in the platform timezone (Asia/Damascus, UTC+3) keeps the entry on that day.
+  return `${dateISO}T12:00:00+03:00`
 }
 function normalizeLog(log) {
   return {
@@ -162,10 +158,7 @@ function MealTracking() {
   }
 
   return (
-    <div className="app-layout">
-      <Sidebar />
-
-      <main className="main-content">
+    <div className="meal-tracking">
         <header className="page-header">
           <div>
             <span className="eyebrow">YOUR HEALTH, YOUR CONTROL</span>
@@ -213,7 +206,6 @@ function MealTracking() {
             ))}
           </div>
         </section>
-      </main>
     </div>
   )
 }
