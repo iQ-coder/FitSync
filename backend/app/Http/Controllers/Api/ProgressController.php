@@ -13,27 +13,13 @@ use Illuminate\Support\Facades\Storage;
 
 class ProgressController extends Controller
 {
-    /** Return the authenticated athlete, or fallback to a default athlete in local dev mode. */
+    /** The signed-in athlete (routes are restricted to active athletes). */
     private function athlete(Request $request): Athlete
     {
-        $user = $request->user() ?? \App\Models\User::first();
+        $athlete = $request->user()?->athlete;
+        abort_unless($athlete, 403, 'Athlete profile was not found.');
 
-        if ($user && $user->athlete) {
-            return $user->athlete;
-        }
-
-        return Athlete::firstOrFail();
-
-        // abort_unless(
-        //     $request->user()->is_active && $request->user()->role === 'athlete',
-        //     403,
-        //     'Only active athletes can access progress data.'
-        // );
-        //
-        // $athlete = $request->user()->athlete;
-        // abort_unless($athlete, 403, 'Athlete profile was not found.');
-        //
-        // return $athlete;
+        return $athlete;
     }
     /** Initial data required by the Progress page. */
     public function index(Request $request)
@@ -65,7 +51,7 @@ class ProgressController extends Controller
     {
         $athlete = $this->athlete($request);
         $data = $request->validate([
-            'date' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'date' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.now(config('fitsync.timezone'))->toDateString()],
             'weight' => ['required', 'numeric', 'gt:0', 'lte:500'],
         ]);
 
@@ -138,7 +124,7 @@ class ProgressController extends Controller
     {
         $athlete = $this->athlete($request);
         $data = $request->validate([
-            'date' => ['sometimes', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'date' => ['sometimes', 'date_format:Y-m-d', 'before_or_equal:'.now(config('fitsync.timezone'))->toDateString()],
             'chest' => ['nullable', 'numeric', 'gt:0', 'lte:300'],
             'waist' => ['nullable', 'numeric', 'gt:0', 'lte:300'],
             'hips' => ['nullable', 'numeric', 'gt:0', 'lte:300'],
@@ -196,7 +182,7 @@ public function storePhoto(Request $request)
 
     $data = $request->validate([
         'image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
-        'date' => ['sometimes', 'date_format:Y-m-d', 'before_or_equal:today'],
+        'date' => ['sometimes', 'date_format:Y-m-d', 'before_or_equal:'.now(config('fitsync.timezone'))->toDateString()],
         'label' => ['nullable', 'string', 'max:80'],
     ]);
 

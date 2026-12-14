@@ -1,0 +1,263 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Athlete;
+use App\Models\Booking;
+use App\Models\Exercise;
+use App\Models\TrainingPlan;
+use App\Models\User;
+use App\Services\BookingService;
+use App\Services\Notifier;
+use App\Services\TrainingStats;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Trainer dashboard (FR 12), program builder (FR 14, use case 3) and
+ * trainee progress follow-up (FR 16).
+ */
+class TrainerController extends Controller
+{
+    /** FR 12: trainees with their status and current plan. */
+    public function trainees(Request $request): JsonResponse
+    {
+        $trainer = $request->user()->trainer;
+
+        $athletes = $trainer->athletes()->with('user')->get();
+
+        return response()->json(['data' => $athletes->map(function (Athlete $a) use ($trainer) {
+            $plan = $a->trainingPlans()->where('trainer_id', $trainer->trainer_id)->where('status', 'active')->latest('start_date')->first();
+            $next = Booking::where('athlete_id', $a->athlete_id)
+                ->where('trainer_id', $trainer->trainer_id)
+                ->active()
+                ->where('scheduled_at', '>=', now())
+                ->orderBy('scheduled_at')
+                ->first();
+
+            return $a->toClientArray() + [
+                'relationship_status' => $a->pivot->status,
+                'since' => $a->pivot->start_date,
+                'active_plan' => $plan ? ['training_plan_id' => $plan->training_plan_id, 'title' => $plan->title] : null,
+                'adherence_7d' => $plan ? TrainingStats::adherence($plan, 7) : null,
+                'next_session' => $next?->scheduled_at?->toIso8601String(),
+                'latest_weight' => $a->progressWeights()->orderByDesc('date')->value('weight'),
+            ];
+        })->values()]);
+    }
+
+    /** Add an athlete as a trainee by email (e.g. met in person at the gym). */
+    public function addTrainee(Request $request): JsonResponse
+    {
+        $data = $request->validate(['email' => ['required', 'email']]);
+
+        $athlete = User::where('email', mb_strtolower($data['email']))->where('role', User::ROLE_ATHLETE)->first()?->athlete;
+
+        if (! $athlete) {
+            return response()->json(['message' => 'No athlete account uses this email.'], 404);
+        }
+
+        BookingService::link($athlete->trainers(), $request->user()->trainer->trainer_id);
+
+        Notifier::send($athlete->user_id, 'New trainer', "{$request->user()->name} added you as a trainee.", 'plan', '/workouts');
+
+        return response()->json(['message' => 'Trainee added.'], 201);
+    }
+
+    /** FR 16: one trainee's plans, adherence and body-measurement charts. */
+    public function trainee(Request $request, string $athleteId): JsonResponse
+    {
+        $trainer = $request->user()->trainer;
+        $athlete = $this->trainee_($trainer, $athleteId);
+
+        $plans = $athlete->trainingPlans()
+            ->where('trainer_id', $trainer->trainer_id)
+            ->with(['exercises.exercise', 'athlete.user', 'trainer.user'])
+            ->latest('start_date')
+            ->get();
+
+        return response()->json(['data' => [
+            'athlete' => $athlete->toClientArray(withHealth: true),
+            'plans' => $plans->map(fn (TrainingPlan $p) => $p->toApiArray() + [
+                'adherence_7d' => TrainingStats::adherence($p, 7),
+                'adherence_30d' => TrainingStats::adherence($p, 30),
+            ])->values(),
+            'weights' => $athlete->progressWeights()->orderBy('date')->get(['date', 'weight']),
+            'goal_weight' => $athlete->progressGoal?->goal_weight,
+            'measurements' => $athlete->progressMeasurements()->orderBy('date')->get(['date', 'chest', 'waist', 'hips', 'arm', 'thigh']),
+            'workout_sessions' => $athlete->workoutSessions()->latest('session_date')->limit(30)->get(),
+            'daily_completion' => $plans->first() ? TrainingStats::dailyCompletion($plans->first(), 14) : [],
+        ]]);
+    }
+
+    public function plans(Request $request): JsonResponse
+    {
+        $plans = $request->user()->trainer->trainingPlans()
+            ->with(['exercises.exercise', 'athlete.user', 'trainer.user'])
+            ->latest('training_plan_id')
+            ->get();
+
+        return response()->json(['data' => $plans->map(fn (TrainingPlan $p) => $p->toApiArray())->values()]);
+    }
+
+    /** Use case 3: create and publish a program for one athlete. */
+    public function storePlan(Request $request): JsonResponse
+    {
+        $trainer = $request->user()->trainer;
+        $data = $this->validatePlan($request, true);
+        $athlete = $this->trainee_($trainer, (string) $data['athlete_id']);
+
+        $plan = DB::transaction(function () use ($trainer, $athlete, $data) {
+            $start = CarbonImmutable::createFromFormat('!Y-m-d', $data['start_date']);
+
+            $plan = TrainingPlan::create([
+                'athlete_id' => $athlete->athlete_id,
+                'trainer_id' => $trainer->trainer_id,
+                'title' => $data['title'],
+                'description' => $data['description'] ?? null,
+                'duration_weeks' => $data['duration_weeks'],
+                'difficulty' => $data['difficulty'],
+                'status' => 'active',
+                'start_date' => $start->toDateString(),
+                'end_date' => $start->addWeeks($data['duration_weeks'])->subDay()->toDateString(),
+            ]);
+
+            $this->syncExercises($plan, $data['exercises']);
+
+            return $plan;
+        });
+
+        Notifier::send(
+            $athlete->user_id,
+            'New training plan',
+            "{$request->user()->name} published your new plan \"{$plan->title}\".",
+            'plan',
+            '/workouts'
+        );
+
+        return response()->json([
+            'message' => 'Plan saved and published to the athlete.',
+            'data' => $plan->fresh(['exercises.exercise', 'athlete.user', 'trainer.user'])->toApiArray(),
+        ], 201);
+    }
+
+    /** Periodic adjustment of an existing plan (FR 14). */
+    public function updatePlan(Request $request, string $planId): JsonResponse
+    {
+        $trainer = $request->user()->trainer;
+        $plan = $trainer->trainingPlans()->findOrFail($planId);
+        $data = $this->validatePlan($request, false);
+
+        DB::transaction(function () use ($plan, $data) {
+            $fields = array_intersect_key($data, array_flip(['title', 'description', 'difficulty', 'status']));
+
+            if (isset($data['start_date']) || isset($data['duration_weeks'])) {
+                $start = CarbonImmutable::createFromFormat('!Y-m-d', $data['start_date'] ?? $plan->start_date->format('Y-m-d'));
+                $weeks = $data['duration_weeks'] ?? $plan->duration_weeks;
+                $fields += [
+                    'start_date' => $start->toDateString(),
+                    'duration_weeks' => $weeks,
+                    'end_date' => $start->addWeeks($weeks)->subDay()->toDateString(),
+                ];
+            }
+
+            $plan->update($fields);
+
+            if (isset($data['exercises'])) {
+                $this->syncExercises($plan, $data['exercises']);
+            }
+        });
+
+        Notifier::send($plan->athlete->user_id, 'Training plan updated', "Your plan \"{$plan->title}\" was updated by your trainer.", 'plan', '/workouts');
+
+        return response()->json([
+            'message' => 'Plan updated.',
+            'data' => $plan->fresh(['exercises.exercise', 'athlete.user', 'trainer.user'])->toApiArray(),
+        ]);
+    }
+
+    public function destroyPlan(Request $request, string $planId): JsonResponse
+    {
+        $plan = $request->user()->trainer->trainingPlans()->findOrFail($planId);
+        $plan->update(['status' => 'archived']);
+
+        return response()->json(['message' => 'Plan archived.']);
+    }
+
+    // ------------------------------------------------------------ helpers
+
+    private function trainee_($trainer, string $athleteId): Athlete
+    {
+        $athlete = $trainer->athletes()->with(['user', 'progressGoal'])->where('athletes.athlete_id', $athleteId)->first();
+
+        if (! $athlete) {
+            throw ValidationException::withMessages([
+                'athlete_id' => ['This athlete is not one of your trainees.'],
+            ]);
+        }
+
+        return $athlete;
+    }
+
+    private function validatePlan(Request $request, bool $creating): array
+    {
+        $req = $creating ? 'required' : 'sometimes';
+
+        // "Prevent saving until the mandatory fields are complete" (use case 3 alternative flow):
+        // validation returns every missing field at once.
+        return $request->validate([
+            'athlete_id' => [$creating ? 'required' : 'prohibited', 'integer'],
+            'title' => [$req, 'string', 'max:150'],
+            'description' => ['sometimes', 'nullable', 'string', 'max:3000'],
+            'duration_weeks' => [$req, 'integer', 'min:1', 'max:52'],
+            'difficulty' => [$req, Rule::in(['beginner', 'intermediate', 'advanced'])],
+            'start_date' => [$req, 'date_format:Y-m-d'],
+            'status' => [$creating ? 'prohibited' : 'sometimes', Rule::in(['active', 'completed', 'archived'])],
+            'exercises' => [$req, 'array', 'min:1', 'max:100'],
+            'exercises.*.exercise_id' => ['required', 'integer', Rule::exists('exercises', 'exercise_id')],
+            'exercises.*.day_of_week' => ['required', 'integer', 'between:1,7'],
+            'exercises.*.sets' => ['required', 'integer', 'between:1,50'],
+            'exercises.*.reps' => ['required', 'integer', 'between:1,500'],
+            'exercises.*.rest_seconds' => ['sometimes', 'integer', 'between:0,900'],
+            'exercises.*.target_weight' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:1000'],
+            'exercises.*.video_url' => ['sometimes', 'nullable', 'url', 'max:255'],
+            'exercises.*.notes' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'exercises.*.plan_exercise_id' => ['sometimes', 'nullable', 'integer'],
+        ], [
+            'exercises.required' => 'Add at least one exercise to the plan.',
+        ]);
+    }
+
+    /** Keeps the rows the trainer kept (so training logs survive) and replaces the rest. */
+    private function syncExercises(TrainingPlan $plan, array $rows): void
+    {
+        $keepIds = collect($rows)->pluck('plan_exercise_id')->filter()->map(fn ($id) => (int) $id)->all();
+
+        $plan->exercises()->whereNotIn('plan_exercise_id', $keepIds)->delete();
+
+        foreach (array_values($rows) as $i => $row) {
+            $values = [
+                'exercise_id' => $row['exercise_id'],
+                'day_of_week' => $row['day_of_week'],
+                'sets' => $row['sets'],
+                'reps' => $row['reps'],
+                'rest_seconds' => $row['rest_seconds'] ?? 60,
+                'target_weight' => $row['target_weight'] ?? null,
+                'video_url' => $row['video_url'] ?? null,
+                'notes' => $row['notes'] ?? null,
+                'sort_order' => $i,
+            ];
+
+            $existing = ! empty($row['plan_exercise_id'])
+                ? $plan->exercises()->where('plan_exercise_id', $row['plan_exercise_id'])->first()
+                : null;
+
+            $existing ? $existing->update($values) : $plan->exercises()->create($values);
+        }
+    }
+}

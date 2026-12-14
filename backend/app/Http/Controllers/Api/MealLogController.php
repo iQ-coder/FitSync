@@ -13,28 +13,15 @@ use Illuminate\Validation\ValidationException;
 
 class MealLogController extends Controller
 {
-private function athlete(Request $request): Athlete
-{
-    $user = $request->user() ?? \App\Models\User::first();
+    /** The signed-in athlete (routes are restricted to active athletes). */
+    private function athlete(Request $request): Athlete
+    {
+        $athlete = $request->user()?->athlete;
+        abort_unless($athlete, 403, 'Only athletes can track meals.');
 
-    if ($user && $user->athlete) {
-        return $user->athlete;
+        return $athlete;
     }
 
-    return Athlete::firstOrFail();
-
-    // abort_unless(
-    //     $request->user()?->is_active
-    //         && $request->user()?->role === 'athlete',
-    //     403
-    // );
-    //
-    // $athlete = $request->user()?->athlete;
-    //
-    // abort_unless($athlete, 403);
-    //
-    // return $athlete;
-}
     private function withNutrition(array $data, Food $food, float $grams): array
     {
         return array_merge($data, [
@@ -254,7 +241,7 @@ private function athlete(Request $request): Athlete
             config('meal_tracking.timezone')
         )->toDateString();
 
-        $allowed = $nutritionist->nutritionPlans()
+        $hasActivePlan = $nutritionist->nutritionPlans()
             ->where('athlete_id', $athlete->athlete_id)
             ->where('is_active', true)
             ->whereDate('start_date', '<=', $today)
@@ -262,6 +249,14 @@ private function athlete(Request $request): Athlete
             ->whereDate('start_date', '<=', $date)
             ->whereDate('end_date', '>=', $date)
             ->exists();
+
+        // Clients linked to this nutritionist (through a booking or added by email).
+        $isClient = $nutritionist->athletes()
+            ->where('athletes.athlete_id', $athlete->athlete_id)
+            ->wherePivot('status', 'active')
+            ->exists();
+
+        $allowed = $hasActivePlan || $isClient;
 
         abort_unless($allowed, 403);
 

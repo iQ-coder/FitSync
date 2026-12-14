@@ -8,14 +8,8 @@ class MealDayRequest extends FormRequest
 {
    public function authorize(): bool
     {
-        return true;
-
-        // return $this->user()?->is_active
-        //     && in_array(
-        //         $this->user()?->role,
-        //         ['athlete', 'nutritionist'],
-        //         true
-        //     );
+        return $this->user()?->is_active
+            && in_array($this->user()?->role, ['athlete', 'nutritionist'], true);
     }
     public function rules(): array
     {
