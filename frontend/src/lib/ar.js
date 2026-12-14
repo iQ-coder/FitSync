@@ -977,6 +977,9 @@ const ar = {
   'Clear': 'مسح',
   'Press the button while you are at the gym, or paste the numbers from Google Maps (right-click the gym on the map). Without a position the gym does not appear in "Gyms near me".': 'اضغط الزر وأنت داخل الصالة، أو الصق الأرقام من خرائط Google (انقر بزر الفأرة الأيمن على الصالة في الخريطة). بدون موقع لن تظهر الصالة في "صالات قريبة مني".',
   'Location saved.': 'تم حفظ الموقع.',
+  'Something went wrong on this page.': 'حدث خطأ في هذه الصفحة.',
+  'Try again. If it keeps happening, reload the app.': 'حاول مجدداً. إذا تكرر الخطأ، أعد تحميل التطبيق.',
+  Reload: 'إعادة التحميل',
 }
 
 export default ar
