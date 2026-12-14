@@ -13,6 +13,7 @@ class Food extends Model
 
     protected $fillable = [
         'name',
+        'brand',
         'emoji',
         'prep',
         'calories_per_100g',

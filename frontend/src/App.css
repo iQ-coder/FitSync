@@ -912,6 +912,17 @@
   border-color: var(--primary);
 }
 
+/* Brand filter row above the food list (All foods / Hawa Al Sham / New Park) */
+.brand-filter {
+  max-height: none;
+  overflow: visible;
+}
+
+.brand-filter .food-chip {
+  border-radius: 999px;
+  padding: 6px 14px;
+}
+
 .nutrition-preview {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
