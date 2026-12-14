@@ -8,13 +8,11 @@ use Illuminate\Validation\Rule;
 class SaveMealLogRequest extends FormRequest
 {
    public function authorize(): bool
-{
-    return true;
-
-    // return $this->user()?->is_active
-    //     && $this->user()?->role === 'athlete'
-    //     && $this->user()?->athlete !== null;
-}
+    {
+        return $this->user()?->is_active
+            && $this->user()?->role === 'athlete'
+            && $this->user()?->athlete !== null;
+    }
 
     public function rules(): array
     {
@@ -35,16 +33,10 @@ class SaveMealLogRequest extends FormRequest
     'sometimes',
     'nullable',
     'integer',
-    $this->user()?->athlete
-        ? Rule::exists('meals', 'meal_id')->whereIn(
-            'nutrition_plan_id',
-            $this->user()->athlete->nutritionPlans()->select('nutrition_plan_id')
-        )
-        : Rule::exists('meals', 'meal_id'),
-    // Rule::exists('meals', 'meal_id')->whereIn(
-    //     'nutrition_plan_id',
-    //     $this->user()->athlete->nutritionPlans()->select('nutrition_plan_id')
-    // ),
+    Rule::exists('meals', 'meal_id')->whereIn(
+        'nutrition_plan_id',
+        $this->user()->athlete->nutritionPlans()->select('nutrition_plan_id')
+    ),
 ],
             // Either food_id or the food name
             'food_id' => [
