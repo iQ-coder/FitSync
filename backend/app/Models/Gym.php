@@ -12,7 +12,7 @@ class Gym extends Model
     protected $primaryKey = 'gym_id';
 
     protected $fillable = [
-        'gym_owner_id', 'name', 'description', 'location', 'capacity',
+        'gym_owner_id', 'name', 'description', 'location', 'latitude', 'longitude', 'capacity',
         'session_price', 'monthly_price', 'opening_hours', 'is_active',
     ];
 
@@ -21,6 +21,8 @@ class Gym extends Model
         'session_price' => 'decimal:2',
         'monthly_price' => 'decimal:2',
         'is_active' => 'boolean',
+        'latitude' => 'float',
+        'longitude' => 'float',
     ];
 
     public function owner(): BelongsTo
@@ -77,6 +79,8 @@ class Gym extends Model
             'name' => $this->name,
             'description' => $this->description,
             'location' => $this->location,
+            'latitude' => $this->latitude,
+            'longitude' => $this->longitude,
             'capacity' => $this->capacity,
             'session_price' => (float) $this->session_price,
             'monthly_price' => (float) $this->monthly_price,

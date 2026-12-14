@@ -2144,3 +2144,114 @@ textarea.input {
     width: 100%;
   }
 }
+
+/* ------------------------------------------------------------------ Gyms near me */
+
+.nearby-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.nearby-controls .field {
+  min-width: 170px;
+}
+
+.nearby-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.nearby-map-card {
+  position: sticky;
+  top: 16px;
+  padding: 12px;
+}
+
+.gym-map {
+  height: 520px;
+  border-radius: 10px;
+  overflow: hidden;
+  /* Leaflet is laid out left-to-right even in Arabic. */
+  direction: ltr;
+  z-index: 0;
+}
+
+/* Dark theme: dim the bright map tiles so the page doesn't glare. */
+:root[data-theme='dark'] .gym-map .leaflet-tile {
+  filter: brightness(0.75) invert(1) contrast(0.9) hue-rotate(180deg) saturate(0.6);
+}
+
+.gym-map .leaflet-tooltip {
+  font-family: inherit;
+}
+
+.map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  color: var(--text-secondary);
+}
+
+.map-legend .dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 1px var(--border);
+  vertical-align: -1px;
+  margin-inline-end: 4px;
+}
+
+.dot-fitsync {
+  background: #e31b23;
+}
+
+.dot-osm {
+  background: #6b7280;
+}
+
+.nearby-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 620px;
+  overflow-y: auto;
+  padding-inline-end: 4px;
+}
+
+.nearby-gym {
+  padding: 14px 16px;
+  gap: 8px;
+  transition: border-color 0.15s ease;
+}
+
+.nearby-gym p {
+  margin: 0;
+}
+
+.nearby-gym.selected {
+  border-color: var(--primary-border);
+}
+
+@media (max-width: 1000px) {
+  .nearby-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .nearby-map-card {
+    position: static;
+  }
+
+  .gym-map {
+    height: 340px;
+  }
+
+  .nearby-list {
+    max-height: none;
+  }
+}

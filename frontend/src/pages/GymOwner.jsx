@@ -79,8 +79,39 @@ function GymForm({ gym, onClose, onSaved }) {
     session_price: gym?.session_price ?? 10000,
     monthly_price: gym?.monthly_price ?? 150000,
     opening_hours: gym?.opening_hours || '06:00 - 23:00',
+    latitude: gym?.latitude ?? '',
+    longitude: gym?.longitude ?? '',
     is_active: gym ? gym.is_active : true,
   })
+  const [locating, setLocating] = useState(false)
+
+  // The owner stands in the gym and shares the phone's position.
+  const useCurrentLocation = () => {
+    if (!navigator.geolocation || !window.isSecureContext) {
+      toast(t('This browser cannot share your location here. Choose your city instead.'), 'error')
+      return
+    }
+    setLocating(true)
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLocating(false)
+        setForm((f) => ({ ...f, latitude: pos.coords.latitude.toFixed(6), longitude: pos.coords.longitude.toFixed(6) }))
+        toast(t('Location saved.'))
+      },
+      (err) => {
+        setLocating(false)
+        toast(t(err.code === 1 ? 'Location permission was denied. Choose your city instead.' : 'Could not get your location. Choose your city instead.'), 'error')
+      },
+      { enableHighAccuracy: true, timeout: 20000 },
+    )
+  }
+
+  // Accept "33.5030, 36.2486" pasted from Google Maps into either box.
+  const setCoordinate = (k) => (e) => {
+    const pair = e.target.value.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/)
+    if (pair) setForm({ ...form, latitude: pair[1], longitude: pair[2] })
+    else setForm({ ...form, [k]: e.target.value })
+  }
   const [errors, setErrors] = useState({})
   const [busy, setBusy] = useState(false)
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
@@ -88,7 +119,9 @@ function GymForm({ gym, onClose, onSaved }) {
   const submit = async () => {
     setBusy(true)
     setErrors({})
-    const payload = { ...form, capacity: Number(form.capacity), session_price: Number(form.session_price), monthly_price: Number(form.monthly_price) }
+    const payload = { ...form, capacity: Number(form.capacity), session_price: Number(form.session_price), monthly_price: Number(form.monthly_price),
+      latitude: form.latitude === '' ? null : Number(form.latitude),
+      longitude: form.longitude === '' ? null : Number(form.longitude) }
     try {
       if (gym) await api.put(`/owner/gyms/${gym.gym_id}`, payload)
       else await api.post('/owner/gyms', payload)
@@ -116,6 +149,18 @@ function GymForm({ gym, onClose, onSaved }) {
           <Field label={t('Single visit price')} error={errors.session_price}><Input type="number" min="0" value={form.session_price} onChange={set('session_price')} /></Field>
         </div>
         <Field label={t('Opening hours')}><Input value={form.opening_hours} onChange={set('opening_hours')} /></Field>
+        <div className="stack-sm">
+          <span className="field-label">{t('Map position')}</span>
+          <div className="nearby-controls">
+            <Field label={t('Latitude')} error={errors.latitude}><Input inputMode="decimal" dir="ltr" value={form.latitude} onChange={setCoordinate('latitude')} placeholder="33.5030" /></Field>
+            <Field label={t('Longitude')} error={errors.longitude}><Input inputMode="decimal" dir="ltr" value={form.longitude} onChange={setCoordinate('longitude')} placeholder="36.2486" /></Field>
+            <Button variant="ghost" onClick={useCurrentLocation} busy={locating}>📍 {t('Use my current location')}</Button>
+            {(form.latitude !== '' || form.longitude !== '') && (
+              <Button variant="ghost" onClick={() => setForm({ ...form, latitude: '', longitude: '' })}>{t('Clear')}</Button>
+            )}
+          </div>
+          <span className="field-hint">{t('Press the button while you are at the gym, or paste the numbers from Google Maps (right-click the gym on the map). Without a position the gym does not appear in "Gyms near me".')}</span>
+        </div>
         <Field label={t('Description')}><Textarea value={form.description} onChange={set('description')} /></Field>
         {gym && (
           <label className="row gap-sm">

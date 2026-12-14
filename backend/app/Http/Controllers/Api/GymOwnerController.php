@@ -76,6 +76,9 @@ class GymOwnerController extends Controller
             'name' => ['required', 'string', 'max:150'],
             'description' => ['nullable', 'string', 'max:2000'],
             'location' => ['required', 'string', 'max:150'],
+            // Both or neither: a pin on the map for "Gyms near me".
+            'latitude' => ['nullable', 'numeric', 'between:-90,90', 'required_with:longitude'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180', 'required_with:latitude'],
             'capacity' => ['required', 'integer', 'min:1', 'max:10000'],
             'session_price' => ['required', 'numeric', 'min:0'],
             'monthly_price' => ['required', 'numeric', 'min:0'],

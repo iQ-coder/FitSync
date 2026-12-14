@@ -38,6 +38,23 @@ return [
         'early_join_minutes' => 10,
     ],
 
+    // "Gyms near me": real gyms come from OpenStreetMap through the free
+    // Overpass API (no key). Results are cached per area to stay polite.
+    'places' => [
+        // Main source: Nominatim (fast). Its policy: max 1 request/second and a
+        // User-Agent; results are cached, so a class project stays far below that.
+        'nominatim_url' => env('FITSYNC_NOMINATIM_URL', 'https://nominatim.openstreetmap.org/search'),
+        // Backup source. Public Overpass servers are often busy: each is tried in turn.
+        'overpass_urls' => array_values(array_filter(array_map('trim', explode(',', env(
+            'FITSYNC_OVERPASS_URLS',
+            'https://overpass-api.de/api/interpreter,https://overpass.private.coffee/api/interpreter'
+        ))))),
+        'max_radius_km' => 25,
+        'cache_minutes' => 360,
+        // Per request; keeps the whole search under ~25 s even when every server is busy.
+        'timeout_seconds' => 8,
+    ],
+
     'membership_months' => [
         'monthly' => 1,
         'quarterly' => 3,

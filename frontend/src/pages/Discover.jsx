@@ -4,12 +4,15 @@ import { dayKey, usePrefs } from '../lib/prefs'
 import { Link, useLocation, navigate } from '../lib/router'
 import { useAuth } from '../lib/auth'
 import { BookSlotModal, MembershipModal } from '../components/Checkout'
+import NearbyGyms from './NearbyGyms'
 import { Avatar, Badge, Button, Card, Empty, ErrorBox, Field, Input, Loader, Page, Select, Stars, Tabs } from '../components/ui'
 
 const KINDS = {
   trainers: { url: '/trainers', label: 'Trainers', detail: '/trainers' },
   nutritionists: { url: '/nutritionists', label: 'Nutritionists', detail: '/nutritionists' },
   gyms: { url: '/gyms', label: 'Gyms', detail: '/gyms' },
+  // Map of real gyms around the user (FitSync + OpenStreetMap).
+  nearby: { url: null, label: 'Gyms near me' },
 }
 
 export default function Discover() {
@@ -21,6 +24,7 @@ export default function Discover() {
 
   const params = Object.fromEntries(Object.entries(applied).filter(([, v]) => v !== ''))
   const { data, loading, error, reload } = useApi(KINDS[kind].url, params)
+  const nearby = kind === 'nearby'
   const results = data?.data || []
 
   const set = (key) => (e) => setFilters({ ...filters, [key]: e.target.value })
@@ -32,6 +36,11 @@ export default function Discover() {
         value={kind}
         onChange={(key) => navigate(`/discover?type=${key}`)}
       />
+
+      {nearby ? (
+        <NearbyGyms />
+      ) : (
+      <>
 
       <Card>
         <form
@@ -107,6 +116,8 @@ export default function Discover() {
             </Link>
           ))}
         </div>
+      )}
+      </>
       )}
     </Page>
   )
