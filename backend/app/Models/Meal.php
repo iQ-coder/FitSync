@@ -15,10 +15,17 @@ class Meal extends Model
         'meal_type',
         'description',
         'calories',
+        'protein_g',
+        'carbs_g',
+        'fats_g',
+        'scheduled_time',
     ];
 
     protected $casts = [
         'calories' => 'decimal:2',
+        'protein_g' => 'decimal:2',
+        'carbs_g' => 'decimal:2',
+        'fats_g' => 'decimal:2',
     ];
 
     public function nutritionPlan(): BelongsTo

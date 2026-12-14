@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class NutritionPlan extends Model
@@ -14,7 +15,11 @@ class NutritionPlan extends Model
         'athlete_id',
         'nutritionist_id',
         'title',
+        'description',
         'daily_calories_target',
+        'macros_target',
+        'price',
+        'plan_duration_type',
         'start_date',
         'end_date',
         'is_active',
@@ -22,8 +27,10 @@ class NutritionPlan extends Model
 
     protected $casts = [
         'daily_calories_target' => 'decimal:2',
-        'start_date' => 'date',
-        'end_date' => 'date',
+        'macros_target' => 'array',
+        'price' => 'decimal:2',
+        'start_date' => 'date:Y-m-d',
+        'end_date' => 'date:Y-m-d',
         'is_active' => 'boolean',
     ];
 
@@ -40,5 +47,12 @@ class NutritionPlan extends Model
     public function meals(): HasMany
     {
         return $this->hasMany(Meal::class, 'nutrition_plan_id', 'nutrition_plan_id');
+    }
+
+    public function supplements(): BelongsToMany
+    {
+        return $this->belongsToMany(Supplement::class, 'nutrition_plan_supplements', 'nutrition_plan_id', 'supplement_id')
+            ->withPivot(['dosage', 'frequency', 'timing'])
+            ->withTimestamps();
     }
 }
