@@ -5,6 +5,7 @@ import { usePrefs } from '../lib/prefs'
 import { useOnline } from '../lib/hooks'
 import { Link, navigate } from '../lib/router'
 import { Avatar } from './ui'
+import ErrorBoundary from './ErrorBoundary'
 
 export const NAV = {
   athlete: [
@@ -250,7 +251,10 @@ export default function Layout({ path, children }) {
             </Link>
           </div>
         )}
-        <main className="main-content">{children}</main>
+        <main className="main-content">
+          {/* key: a new page starts with a fresh boundary */}
+          <ErrorBoundary key={path}>{children}</ErrorBoundary>
+        </main>
       </div>
     </div>
   )

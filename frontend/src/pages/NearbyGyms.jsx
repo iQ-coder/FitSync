@@ -248,7 +248,7 @@ function GymMap({ center, radiusKm, gyms, selectedId, onSelect, label, youAreHer
     layer.current.clearLayers()
     markers.current = {}
 
-    const area = L.circle([center.lat, center.lng], { radius: radiusKm * 1000, color: '#e31b23', weight: 1, fillOpacity: 0.04 }).addTo(layer.current)
+    L.circle([center.lat, center.lng], { radius: radiusKm * 1000, color: '#e31b23', weight: 1, fillOpacity: 0.04 }).addTo(layer.current)
     L.circleMarker([center.lat, center.lng], { radius: 7, color: '#ffffff', weight: 2, fillColor: '#2563eb', fillOpacity: 1 })
       .bindTooltip(youAreHere)
       .addTo(layer.current)
@@ -267,7 +267,9 @@ function GymMap({ center, radiusKm, gyms, selectedId, onSelect, label, youAreHer
         .addTo(layer.current)
     })
 
-    map.current.fitBounds(area.getBounds(), { padding: [12, 12] })
+    // Bounds come from the centre point, not the circle: a circle can only be
+    // measured after the map has a view, and on the first draw it has none yet.
+    map.current.fitBounds(L.latLng(center.lat, center.lng).toBounds(radiusKm * 2000), { padding: [12, 12] })
   }, [ready, center, radiusKm, gyms, youAreHere])
 
   // Highlight the gym the user is looking at in the list.
