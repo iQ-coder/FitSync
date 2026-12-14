@@ -1,0 +1,719 @@
+import { useEffect, useState } from 'react'
+import api, { errorMessage, fieldErrors } from '../services/api'
+import { useApi } from '../lib/hooks'
+import { useNotify } from '../lib/notify'
+import { todayISO, usePrefs } from '../lib/prefs'
+import { Link } from '../lib/router'
+import BarChart from '../components/BarChart'
+import QrScanner from '../components/QrScanner'
+import {
+  Alert, Badge, Button, Card, Empty, ErrorBox, Field, Grid, Input, Loader, Modal, Page, Select, Stat, StatusBadge, Tabs, Textarea,
+} from '../components/ui'
+
+/* --------------------------------------------------------------- gym picker */
+
+function useGyms() {
+  const gyms = useApi('/owner/gyms')
+  const list = gyms.data?.data || []
+  const [selected, setSelected] = useState(() => Number(localStorage.getItem('fitsync-gym')) || null)
+  const gym = list.find((g) => g.gym_id === selected) || list[0] || null
+
+  useEffect(() => {
+    if (gym) localStorage.setItem('fitsync-gym', String(gym.gym_id))
+  }, [gym])
+
+  return { gyms, list, gym, select: setSelected }
+}
+
+function GymPicker({ list, gym, select }) {
+  const { t } = usePrefs()
+  if (list.length < 2) return null
+  return (
+    <Select value={gym?.gym_id || ''} onChange={(e) => select(Number(e.target.value))} className="input w-auto" aria-label={t('Gym')}>
+      {list.map((g) => (
+        <option key={g.gym_id} value={g.gym_id}>
+          {g.name}
+        </option>
+      ))}
+    </Select>
+  )
+}
+
+/** Page wrapper that resolves the owner's selected gym first. */
+function GymPage({ eyebrow, title, subtitle, actions, children }) {
+  const { t } = usePrefs()
+  const ctx = useGyms()
+
+  return (
+    <Page
+      eyebrow={eyebrow}
+      title={title}
+      subtitle={ctx.gym ? `${ctx.gym.name}${subtitle ? ` · ${subtitle}` : ''}` : subtitle}
+      actions={
+        <>
+          <GymPicker {...ctx} />
+          {ctx.gym && actions?.(ctx.gym)}
+        </>
+      }
+    >
+      <ErrorBox message={ctx.gyms.error} onRetry={ctx.gyms.reload} />
+      {ctx.gyms.loading && !ctx.gyms.data && <Loader />}
+      {ctx.gyms.data && !ctx.gym && (
+        <Empty icon="⌂" title={t('No gym yet')} action={<Link to="/gyms"><Button>{t('Add your gym')}</Button></Link>} />
+      )}
+      {ctx.gym && children(ctx.gym, ctx.gyms.reload)}
+    </Page>
+  )
+}
+
+/* --------------------------------------------------------------- gyms */
+
+function GymForm({ gym, onClose, onSaved }) {
+  const { t } = usePrefs()
+  const { toast } = useNotify()
+  const [form, setForm] = useState({
+    name: gym?.name || '',
+    description: gym?.description || '',
+    location: gym?.location || '',
+    capacity: gym?.capacity || 50,
+    session_price: gym?.session_price ?? 10000,
+    monthly_price: gym?.monthly_price ?? 150000,
+    opening_hours: gym?.opening_hours || '06:00 - 23:00',
+    is_active: gym ? gym.is_active : true,
+  })
+  const [errors, setErrors] = useState({})
+  const [busy, setBusy] = useState(false)
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
+
+  const submit = async () => {
+    setBusy(true)
+    setErrors({})
+    const payload = { ...form, capacity: Number(form.capacity), session_price: Number(form.session_price), monthly_price: Number(form.monthly_price) }
+    try {
+      if (gym) await api.put(`/owner/gyms/${gym.gym_id}`, payload)
+      else await api.post('/owner/gyms', payload)
+      toast(t(gym ? 'Gym updated.' : 'Gym created.'))
+      onSaved()
+      onClose()
+    } catch (e) {
+      setErrors(fieldErrors(e))
+      toast(t(errorMessage(e)), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal open title={t(gym ? 'Edit gym' : 'Add gym')} onClose={onClose} footer={<Button onClick={submit} busy={busy}>{t('Save')}</Button>}>
+      <div className="stack">
+        <div className="grid grid-2">
+          <Field label={t('Name')} error={errors.name}><Input value={form.name} onChange={set('name')} /></Field>
+          <Field label={t('Location')} error={errors.location}><Input value={form.location} onChange={set('location')} /></Field>
+        </div>
+        <div className="grid grid-3">
+          <Field label={t('Capacity')} error={errors.capacity}><Input type="number" min="1" value={form.capacity} onChange={set('capacity')} /></Field>
+          <Field label={t('Monthly price')} error={errors.monthly_price}><Input type="number" min="0" value={form.monthly_price} onChange={set('monthly_price')} /></Field>
+          <Field label={t('Single visit price')} error={errors.session_price}><Input type="number" min="0" value={form.session_price} onChange={set('session_price')} /></Field>
+        </div>
+        <Field label={t('Opening hours')}><Input value={form.opening_hours} onChange={set('opening_hours')} /></Field>
+        <Field label={t('Description')}><Textarea value={form.description} onChange={set('description')} /></Field>
+        {gym && (
+          <label className="row gap-sm">
+            <input type="checkbox" checked={form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} />
+            {t('Listed and accepting members')}
+          </label>
+        )}
+      </div>
+    </Modal>
+  )
+}
+
+export function Gyms() {
+  const { t, money } = usePrefs()
+  const { data, loading, error, reload } = useApi('/owner/gyms')
+  const [editing, setEditing] = useState(null)
+  const list = data?.data || []
+
+  return (
+    <Page eyebrow={t('GYM MANAGEMENT')} title={t('My Gyms')} actions={<Button onClick={() => setEditing('new')}>+ {t('Add gym')}</Button>}>
+      <ErrorBox message={error} onRetry={reload} />
+      {loading && !data ? (
+        <Loader />
+      ) : list.length === 0 ? (
+        <Empty icon="⌂" title={t('No gym yet')} text={t('Add your gym to sell memberships and manage check-ins.')} />
+      ) : (
+        <div className="grid grid-2">
+          {list.map((g) => (
+            <Card key={g.gym_id}>
+              <div className="row between">
+                <h3 className="m0">{g.name}</h3>
+                {g.is_active ? <Badge tone="green">{t('Listed')}</Badge> : <Badge>{t('Hidden')}</Badge>}
+              </div>
+              <p className="muted small">📍 {g.location} · 🕒 {g.opening_hours || '—'}</p>
+              <Grid cols={3}>
+                <Stat label={t('Members')} value={g.active_members_count} />
+                <Stat label={t('Trainers')} value={g.trainers_count} />
+                <Stat label={t('Equipment')} value={g.equipment_count} />
+              </Grid>
+              <p className="small">
+                {t('Monthly')}: <strong>{money(g.monthly_price)}</strong> · {t('Single visit')}: <strong>{money(g.session_price)}</strong> · {t('Capacity')}: {g.capacity}
+              </p>
+              <div className="row gap-sm">
+                <Button size="sm" variant="ghost" onClick={() => setEditing(g)}>{t('Edit')}</Button>
+                <Link to={`/gyms/${g.gym_id}`} className="btn btn-subtle btn-sm">{t('Public page')}</Link>
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
+      {editing && <GymForm gym={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={reload} />}
+    </Page>
+  )
+}
+
+/* --------------------------------------------------------------- members */
+
+function MembersContent({ gym }) {
+  const { t, date, money } = usePrefs()
+  const { toast } = useNotify()
+  const [status, setStatus] = useState('all')
+  const { data, loading, error, reload } = useApi(`/owner/gyms/${gym.gym_id}/memberships`, { status })
+  const [adding, setAdding] = useState(false)
+  const [form, setForm] = useState({ email: '', membership_type: 'monthly', start_date: todayISO() })
+  const [busy, setBusy] = useState(null)
+  const list = data?.data || []
+
+  const act = async (key, fn, msg) => {
+    setBusy(key)
+    try {
+      await fn()
+      toast(t(msg))
+      reload()
+    } catch (e) {
+      toast(t(errorMessage(e)), 'error')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const base = `/owner/gyms/${gym.gym_id}/memberships`
+
+  return (
+    <>
+      <div className="row between wrap gap">
+        <Tabs
+          tabs={['all', 'active', 'pending', 'expired', 'cancelled'].map((s) => ({ key: s, label: t(s.charAt(0).toUpperCase() + s.slice(1)) }))}
+          value={status}
+          onChange={setStatus}
+        />
+        <Button onClick={() => setAdding(true)}>+ {t('Register member')}</Button>
+      </div>
+      <ErrorBox message={error} onRetry={reload} />
+      <Card>
+        {loading && !data ? (
+          <Loader />
+        ) : list.length === 0 ? (
+          <Empty icon="♙" title={t('No memberships')} />
+        ) : (
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>{t('Member')}</th>
+                  <th>{t('Type')}</th>
+                  <th>{t('Valid')}</th>
+                  <th>{t('Price')}</th>
+                  <th>{t('Status')}</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {list.map((m) => (
+                  <tr key={m.membership_id}>
+                    <td>
+                      <strong>{m.athlete_name}</strong>
+                      <div className="muted small">{m.athlete_email}</div>
+                    </td>
+                    <td>{t(m.membership_type.charAt(0).toUpperCase() + m.membership_type.slice(1))}</td>
+                    <td className="small">{date(m.start_date)} → {date(m.end_date)}</td>
+                    <td>{money(m.price)}</td>
+                    <td><StatusBadge status={m.status} /></td>
+                    <td className="end nowrap">
+                      {m.status === 'pending' && (
+                        <Button size="sm" busy={busy === `pay${m.membership_id}`} onClick={() => act(`pay${m.membership_id}`, () => api.post(`${base}/${m.membership_id}/confirm-payment`), 'Payment confirmed. Membership is active.')}>
+                          {t('Confirm payment')}
+                        </Button>
+                      )}
+                      {['active', 'expired'].includes(m.status) && (
+                        <Button size="sm" variant="ghost" busy={busy === `renew${m.membership_id}`} onClick={() => act(`renew${m.membership_id}`, () => api.post(`${base}/${m.membership_id}/renew`), 'Membership renewed.')}>
+                          {t('Renew')}
+                        </Button>
+                      )}
+                      {m.status === 'active' && (
+                        <Button
+                          size="sm"
+                          variant="subtle"
+                          onClick={() => window.confirm(t('Cancel this membership?')) && act(`cancel${m.membership_id}`, () => api.post(`${base}/${m.membership_id}/cancel`), 'Membership cancelled.')}
+                        >
+                          {t('Cancel')}
+                        </Button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+      <Modal
+        open={adding}
+        title={t('Register member')}
+        onClose={() => setAdding(false)}
+        footer={
+          <Button
+            busy={busy === 'add'}
+            onClick={async () => {
+              setBusy('add')
+              try {
+                await api.post(base, form)
+                toast(t('Membership registered.'))
+                setAdding(false)
+                setForm({ ...form, email: '' })
+                reload()
+              } catch (e) {
+                toast(t(errorMessage(e)), 'error')
+              } finally {
+                setBusy(null)
+              }
+            }}
+          >
+            {t('Register (paid at desk)')}
+          </Button>
+        }
+      >
+        <div className="stack">
+          <Field label={t("Athlete's email")} hint={t('The athlete must already have a FitSync account.')}>
+            <Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+          </Field>
+          <div className="grid grid-2">
+            <Field label={t('Type')}>
+              <Select value={form.membership_type} onChange={(e) => setForm({ ...form, membership_type: e.target.value })}>
+                <option value="monthly">{t('Monthly')}</option>
+                <option value="quarterly">{t('Quarterly')}</option>
+                <option value="yearly">{t('Yearly')}</option>
+              </Select>
+            </Field>
+            <Field label={t('Start date')}>
+              <Input type="date" value={form.start_date} onChange={(e) => setForm({ ...form, start_date: e.target.value })} />
+            </Field>
+          </div>
+        </div>
+      </Modal>
+    </>
+  )
+}
+
+export function Members() {
+  const { t } = usePrefs()
+  return (
+    <GymPage eyebrow={t('GYM MANAGEMENT')} title={t('Members')} subtitle={t('memberships and renewals')}>
+      {(gym) => <MembersContent key={gym.gym_id} gym={gym} />}
+    </GymPage>
+  )
+}
+
+/* --------------------------------------------------------------- trainers */
+
+function TrainersContent({ gym }) {
+  const { t, date } = usePrefs()
+  const { toast } = useNotify()
+  const base = `/owner/gyms/${gym.gym_id}/trainers`
+  const { data, loading, error, reload } = useApi(base)
+  const [form, setForm] = useState({ email: '', employment_type: 'full_time', hire_date: todayISO() })
+  const [busy, setBusy] = useState(false)
+  const list = data?.data || []
+
+  const add = async (e) => {
+    e.preventDefault()
+    setBusy(true)
+    try {
+      await api.post(base, form)
+      toast(t('Trainer linked to the gym.'))
+      setForm({ ...form, email: '' })
+      reload()
+    } catch (err) {
+      toast(t(errorMessage(err)), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const update = async (tr, patch) => {
+    try {
+      await api.put(`${base}/${tr.id}`, patch)
+      reload()
+    } catch (err) {
+      toast(t(errorMessage(err)), 'error')
+    }
+  }
+
+  const remove = async (tr) => {
+    if (!window.confirm(t('Remove {name} from this gym?', { name: tr.name }))) return
+    try {
+      await api.delete(`${base}/${tr.id}`)
+      reload()
+    } catch (err) {
+      toast(t(errorMessage(err)), 'error')
+    }
+  }
+
+  return (
+    <div className="stack-lg">
+      <Card title={t('Add a trainer')}>
+        <form className="filters" onSubmit={add}>
+          <Field label={t("Trainer's email")}>
+            <Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
+          </Field>
+          <Field label={t('Employment')}>
+            <Select value={form.employment_type} onChange={(e) => setForm({ ...form, employment_type: e.target.value })}>
+              <option value="full_time">{t('Full time')}</option>
+              <option value="part_time">{t('Part time')}</option>
+              <option value="freelance">{t('Freelance')}</option>
+            </Select>
+          </Field>
+          <Field label={t('Hire date')}>
+            <Input type="date" value={form.hire_date} onChange={(e) => setForm({ ...form, hire_date: e.target.value })} />
+          </Field>
+          <Button type="submit" busy={busy}>{t('Add')}</Button>
+        </form>
+      </Card>
+      <ErrorBox message={error} onRetry={reload} />
+      <Card>
+        {loading && !data ? (
+          <Loader />
+        ) : list.length === 0 ? (
+          <Empty icon="🏋" title={t('No trainers yet')} />
+        ) : (
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>{t('Trainer')}</th>
+                  <th>{t('Verification')}</th>
+                  <th>{t('Employment')}</th>
+                  <th>{t('Since')}</th>
+                  <th>{t('Status')}</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {list.map((tr) => (
+                  <tr key={tr.id}>
+                    <td>
+                      <strong>{tr.name}</strong>
+                      <div className="muted small">{tr.email} · {tr.specialty || '—'}</div>
+                    </td>
+                    <td><StatusBadge status={tr.certification_status} /></td>
+                    <td>
+                      <Select value={tr.employment_type} onChange={(e) => update(tr, { employment_type: e.target.value })} className="input input-sm">
+                        <option value="full_time">{t('Full time')}</option>
+                        <option value="part_time">{t('Part time')}</option>
+                        <option value="freelance">{t('Freelance')}</option>
+                      </Select>
+                    </td>
+                    <td className="small">{date(tr.hire_date)}</td>
+                    <td>
+                      <button type="button" className="link-btn" onClick={() => update(tr, { status: tr.status === 'active' ? 'inactive' : 'active' })}>
+                        <StatusBadge status={tr.status} />
+                      </button>
+                    </td>
+                    <td className="end">
+                      <Button size="sm" variant="subtle" onClick={() => remove(tr)}>✕</Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+    </div>
+  )
+}
+
+export function GymTrainers() {
+  const { t } = usePrefs()
+  return (
+    <GymPage eyebrow={t('GYM MANAGEMENT')} title={t('Trainers')}>
+      {(gym) => <TrainersContent key={gym.gym_id} gym={gym} />}
+    </GymPage>
+  )
+}
+
+/* --------------------------------------------------------------- equipment */
+
+function EquipmentContent({ gym }) {
+  const { t, date } = usePrefs()
+  const { toast } = useNotify()
+  const base = `/owner/gyms/${gym.gym_id}`
+  const { data, loading, error, reload } = useApi(`${base}/equipment`)
+  const [form, setForm] = useState({ name: '', type: '' })
+  const [plan, setPlan] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const list = data?.data || []
+
+  const run = async (fn, msg) => {
+    try {
+      await fn()
+      if (msg) toast(t(msg))
+      reload()
+    } catch (e) {
+      toast(t(errorMessage(e)), 'error')
+    }
+  }
+
+  return (
+    <div className="stack-lg">
+      <Card title={t('Add equipment')}>
+        <form
+          className="filters"
+          onSubmit={async (e) => {
+            e.preventDefault()
+            setBusy(true)
+            await run(() => api.post(`${base}/equipment`, { name: form.name, type: form.type || null }), 'Equipment added.')
+            setForm({ name: '', type: '' })
+            setBusy(false)
+          }}
+        >
+          <Field label={t('Name')}><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></Field>
+          <Field label={t('Type')}><Input value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} placeholder={t('e.g. cardio')} /></Field>
+          <Button type="submit" busy={busy}>{t('Add')}</Button>
+        </form>
+      </Card>
+      <ErrorBox message={error} onRetry={reload} />
+      {loading && !data ? (
+        <Loader />
+      ) : list.length === 0 ? (
+        <Empty icon="⚙" title={t('No equipment yet')} />
+      ) : (
+        <div className="grid grid-2">
+          {list.map((eq) => {
+            const upcoming = eq.maintenance.filter((m) => m.status === 'scheduled')
+            return (
+              <Card key={eq.equipment_id}>
+                <div className="row between">
+                  <div>
+                    <strong>{eq.name}</strong> {eq.type && <span className="muted small">· {eq.type}</span>}
+                  </div>
+                  <Select value={eq.status} onChange={(e) => run(() => api.put(`${base}/equipment/${eq.equipment_id}`, { status: e.target.value }))} className="input input-sm w-auto">
+                    <option value="operational">{t('Operational')}</option>
+                    <option value="maintenance">{t('Maintenance')}</option>
+                    <option value="out_of_order">{t('Out of order')}</option>
+                  </Select>
+                </div>
+                <div className="list">
+                  {upcoming.length === 0 && <p className="muted small m0">{t('No maintenance scheduled.')}</p>}
+                  {upcoming.slice(0, 4).map((m) => (
+                    <div key={m.maintenance_id} className="row between">
+                      <span className="small">
+                        🔧 {date(m.scheduled_date)} {m.notes && <span className="muted">· {m.notes}</span>}
+                        {m.scheduled_date < todayISO() && <Badge tone="red">{t('Overdue')}</Badge>}
+                      </span>
+                      <span className="row gap-sm">
+                        <button type="button" className="link-btn small" onClick={() => run(() => api.put(`${base}/maintenance/${m.maintenance_id}`, { status: 'done' }), 'Marked as done.')}>
+                          {t('Done')}
+                        </button>
+                        <button type="button" className="link-btn small" onClick={() => run(() => api.put(`${base}/maintenance/${m.maintenance_id}`, { status: 'cancelled' }))}>
+                          ✕
+                        </button>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <div className="row gap-sm">
+                  <Button size="sm" variant="ghost" onClick={() => setPlan({ equipment: eq, scheduled_date: todayISO(), notes: '', repeat_every_days: '', occurrences: 1 })}>
+                    + {t('Schedule maintenance')}
+                  </Button>
+                  <Button size="sm" variant="subtle" onClick={() => window.confirm(t('Delete this equipment?')) && run(() => api.delete(`${base}/equipment/${eq.equipment_id}`))}>
+                    {t('Delete')}
+                  </Button>
+                </div>
+              </Card>
+            )
+          })}
+        </div>
+      )}
+      {plan && (
+        <Modal
+          open
+          title={t('Schedule maintenance: {name}', { name: plan.equipment.name })}
+          onClose={() => setPlan(null)}
+          footer={
+            <Button
+              onClick={async () => {
+                const payload = { scheduled_date: plan.scheduled_date, notes: plan.notes || null }
+                if (plan.repeat_every_days) Object.assign(payload, { repeat_every_days: Number(plan.repeat_every_days), occurrences: Number(plan.occurrences) })
+                await run(() => api.post(`${base}/equipment/${plan.equipment.equipment_id}/maintenance`, payload), 'Maintenance scheduled.')
+                setPlan(null)
+              }}
+            >
+              {t('Save')}
+            </Button>
+          }
+        >
+          <div className="stack">
+            <Field label={t('Date')}><Input type="date" value={plan.scheduled_date} onChange={(e) => setPlan({ ...plan, scheduled_date: e.target.value })} /></Field>
+            <div className="grid grid-2">
+              <Field label={t('Repeat every (days)')} hint={t('Leave empty for a single visit.')}>
+                <Input type="number" min="1" max="365" value={plan.repeat_every_days} onChange={(e) => setPlan({ ...plan, repeat_every_days: e.target.value })} />
+              </Field>
+              <Field label={t('Number of visits')}>
+                <Input type="number" min="1" max="24" value={plan.occurrences} onChange={(e) => setPlan({ ...plan, occurrences: e.target.value })} disabled={!plan.repeat_every_days} />
+              </Field>
+            </div>
+            <Field label={t('Notes')}><Textarea value={plan.notes} onChange={(e) => setPlan({ ...plan, notes: e.target.value })} /></Field>
+          </div>
+        </Modal>
+      )}
+    </div>
+  )
+}
+
+export function Equipment() {
+  const { t } = usePrefs()
+  return (
+    <GymPage eyebrow={t('GYM MANAGEMENT')} title={t('Equipment')} subtitle={t('status and maintenance schedule')}>
+      {(gym) => <EquipmentContent key={gym.gym_id} gym={gym} />}
+    </GymPage>
+  )
+}
+
+/* --------------------------------------------------------------- check-in */
+
+function CheckInContent({ gym }) {
+  const { t, time } = usePrefs()
+  const [result, setResult] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const attendance = useApi(`/owner/gyms/${gym.gym_id}/attendance`)
+
+  const check = async (code) => {
+    setBusy(true)
+    try {
+      const res = await api.post(`/owner/gyms/${gym.gym_id}/check-in`, { code })
+      setResult(res.data)
+      attendance.reload()
+    } catch (e) {
+      setResult(e.response?.data?.access ? e.response.data : { access: 'denied', message: errorMessage(e) })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="grid grid-2">
+      <Card title={t('Scan member QR')}>
+        <QrScanner onScan={check} busy={busy} continuous />
+      </Card>
+      <div className="stack-lg">
+        <Card title={t('Result')}>
+          {!result ? (
+            <Empty icon="⌗" title={t('Waiting for a scan')} />
+          ) : (
+            <div className={`gate gate-${result.access}`}>
+              <div className="gate-icon">{result.access === 'granted' ? '✓' : '✕'}</div>
+              <h2>{t(result.access === 'granted' ? 'Access granted' : 'Access denied')}</h2>
+              {result.member && <strong>{result.member}</strong>}
+              <p>{t(result.message)}</p>
+              {result.membership_end_date && <p className="small">{t('Membership valid until {d}', { d: result.membership_end_date })}</p>}
+            </div>
+          )}
+        </Card>
+        <Card title={t("Today's check-ins")} subtitle={t('{n} visits', { n: attendance.data?.data?.length || 0 })}>
+          {(attendance.data?.data || []).length === 0 ? (
+            <p className="muted">{t('No visits yet today.')}</p>
+          ) : (
+            <div className="list">
+              {attendance.data.data.map((a) => (
+                <div key={a.attendance_id} className="row between">
+                  <span>{a.member}</span>
+                  <span className="muted small">
+                    {time(a.check_in_time)} · {t(a.via === 'membership' ? 'Membership' : 'Booking')}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      </div>
+    </div>
+  )
+}
+
+export function CheckIn() {
+  const { t } = usePrefs()
+  return (
+    <GymPage eyebrow={t('ENTRANCE')} title={t('Check-in Scanner')} subtitle={t('scan the member QR code')}>
+      {(gym) => <CheckInContent key={gym.gym_id} gym={gym} />}
+    </GymPage>
+  )
+}
+
+/* --------------------------------------------------------------- reports */
+
+function ReportContent({ gym }) {
+  const { t, money, shortDate, date } = usePrefs()
+  const [month, setMonth] = useState(todayISO().slice(0, 7))
+  const { data, loading, error, reload } = useApi(`/owner/gyms/${gym.gym_id}/report`, { month })
+  const r = data
+
+  return (
+    <div className="stack-lg">
+      <div className="row gap-sm">
+        <Field label={t('Month')}>
+          <Input type="month" value={month} max={todayISO().slice(0, 7)} onChange={(e) => e.target.value && setMonth(e.target.value)} />
+        </Field>
+        <Button variant="ghost" onClick={() => window.print()}>🖨 {t('Print')}</Button>
+      </div>
+      <ErrorBox message={error} onRetry={reload} />
+      {loading && !r && <Loader />}
+      {r && (
+        <div className="stack-lg print-area">
+          <Grid cols={4}>
+            <Stat label={t('Visits')} value={r.attendance_total} hint={t('{n} unique members', { n: r.unique_members })} />
+            <Stat label={t('Revenue')} value={money(r.revenue_total)} hint={`${t('Memberships')}: ${money(r.revenue_memberships)} · ${t('Sessions')}: ${money(r.revenue_sessions)}`} />
+            <Stat label={t('Active members')} value={r.active_members} hint={t('{n} new this month', { n: r.new_memberships })} />
+            <Stat
+              label={t('Equipment')}
+              value={r.equipment_in_maintenance}
+              hint={t('{n} upcoming maintenance visits', { n: r.upcoming_maintenance })}
+              tone={r.equipment_in_maintenance ? 'yellow' : null}
+            />
+          </Grid>
+          <Card title={t('Daily visits')}>
+            <BarChart
+              data={r.attendance_daily.map((d) => ({ label: shortDate(d.date), value: d.count, tooltip: date(d.date) }))}
+              format={(v) => t('{n} visits', { n: v })}
+              everyNthLabel={5}
+              ariaLabel={t('Daily visits')}
+            />
+          </Card>
+          {r.equipment_in_maintenance > 0 && (
+            <Alert tone="warning">
+              {t('{n} machines need attention.', { n: r.equipment_in_maintenance })} <Link to="/gym/equipment" className="link-btn">{t('Equipment')}</Link>
+            </Alert>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function Reports() {
+  const { t } = usePrefs()
+  return (
+    <GymPage eyebrow={t('ANALYTICS')} title={t('Reports')} subtitle={t('attendance and revenue')}>
+      {(gym) => <ReportContent key={gym.gym_id} gym={gym} />}
+    </GymPage>
+  )
+}
