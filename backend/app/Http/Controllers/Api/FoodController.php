@@ -26,7 +26,9 @@ class FoodController extends Controller
             ->when($q !== '', function ($query) use ($q) {
                 $like = '%' . addcslashes($q, '%_\\') . '%';
 
-                $query->where('name', 'like', $like);
+                // Match the product name or its brand ("new park" lists all New Park items).
+                $query->where('name', 'like', $like)
+                    ->orWhere('brand', 'like', $like);
             })
             ->orderBy('name')
             ->limit($q === '' ? 200 : 50)

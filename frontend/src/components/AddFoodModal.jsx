@@ -12,11 +12,22 @@ function defaultServing(food) {
   return food.serving_unit ? `1 ${food.serving_unit}` : '100g'
 }
 
+// Other spellings people type for a brand (Arabic names, no-space variants).
+const BRAND_ALIASES = {
+  'Hawa Al Sham': 'هوى الشام هوا الشام hawa alsham hawa elsham',
+  'New Park': 'نيو بارك نيوبارك newpark',
+}
+
+function brandText(brand) {
+  return brand ? `${brand} ${BRAND_ALIASES[brand] || ''}`.toLowerCase() : ''
+}
+
 function AddFoodModal({ mealName, onClose, onAdd, initialFood = null }) {
   const [name, setName] = useState(initialFood?.name || '')
   const [serving, setServing] = useState(initialFood?.description || '')
 
   const [catalog, setCatalog] = useState([])
+  const [brand, setBrand] = useState('')
   const [preview, setPreview] = useState(null)
   const [previewError, setPreviewError] = useState('')
   const [submitError, setSubmitError] = useState('')
@@ -87,9 +98,15 @@ function AddFoodModal({ mealName, onClose, onAdd, initialFood = null }) {
   }
 
   const query = name.trim().toLowerCase()
+  const brands = [...new Set(catalog.map((food) => food.brand).filter(Boolean))].sort()
   const visibleFoods = catalog.filter(
-    (food) => !query || food.name.toLowerCase().includes(query)
+    (food) =>
+      (!brand || food.brand === brand) &&
+      (!query ||
+        food.name.toLowerCase().includes(query) ||
+        brandText(food.brand).includes(query))
   )
+  const pickedFood = catalog.find((food) => food.name.toLowerCase() === query)
 
   const nutrition = preview?.nutrition
 
@@ -129,6 +146,23 @@ function AddFoodModal({ mealName, onClose, onAdd, initialFood = null }) {
               required
             />
           </label>
+
+          {brands.length > 0 && (
+            <div className="food-chips brand-filter" role="group" aria-label="Filter by brand">
+              {['', ...brands].map((item) => (
+                <button
+                  type="button"
+                  key={item || 'all'}
+                  className={brand === item ? 'food-chip active' : 'food-chip'}
+                  aria-pressed={brand === item}
+                  onClick={() => setBrand(item)}
+                >
+                  <span>{item || 'All foods'}</span>
+                  {item && <small>Syrian brand</small>}
+                </button>
+              ))}
+            </div>
+          )}
 
           {visibleFoods.length > 0 && (
             <div className="food-chips">
@@ -192,6 +226,12 @@ function AddFoodModal({ mealName, onClose, onAdd, initialFood = null }) {
           ) : (
             <p className="preview-hint">
               {previewError || 'Enter a food and a serving size to see the nutrition.'}
+            </p>
+          )}
+
+          {pickedFood?.brand && (
+            <p className="preview-hint">
+              Typical values for this kind of product. Check the {pickedFood.brand} package label for exact numbers.
             </p>
           )}
 
