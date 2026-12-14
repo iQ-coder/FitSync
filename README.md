@@ -1,2 +1,143 @@
 # FitSync
-junior project 
+
+FitSync is a fitness platform built as a junior project at Al-Sham Private University. It connects four groups of people:
+
+- **Athletes**, who use it to find trainers, nutritionists and gyms.
+- **Trainers** and **nutritionists**, who manage clients, plans and paid sessions.
+- **Gym owners**, who manage members, staff, equipment and QR check-ins.
+- **Admins**, who verify providers' certificates and run the supplement registry.
+
+| Part | Stack |
+|------|-------|
+| `backend/` | Laravel 12 REST API (PHP 8.2+), Sanctum bearer tokens, MySQL |
+| `frontend/` | React 19 + Vite web app (Arabic/English with RTL, dark/light theme, works offline) |
+| `Diagrams/` | Project diagrams |
+
+## Features
+
+- **Accounts and security**
+  - Sign-up and sign-in with an email OTP code: 10-minute expiry, 5 attempts.
+  - Role-based access control. Providers must be certificate-verified before they appear in search.
+  - Strict password policy: at least 8 characters with mixed case, a number and a symbol. Passwords expire after 180 days.
+  - Medical conditions are encrypted at rest (AES-256 via Laravel's `encrypted` cast).
+- **Discovery and booking**
+  - Search and filter trainers, nutritionists and gyms. Profiles, reviews and ratings.
+  - Time slots and booking with an online card or cash payment.
+  - When a slot is full, FitSync suggests other slots.
+  - Online sessions take place in Jitsi video rooms, with chat as a fallback.
+- **Payments**
+  - A simulated card gateway (test cards below).
+  - Invoices that can be printed or downloaded.
+- **Plans and progress**
+  - Training programs built from an exercise library, with workout logging and progress charts.
+  - Diet plans, a food diary with macros, and hydration tracking.
+- **Gyms**
+  - Memberships, and a rotating QR check-in code (HMAC-signed, changes every 30 seconds).
+  - Member, trainer and equipment management, plus reports.
+- **Supplement verification**
+  - Scan a product's QR code to check that it is authentic, that it has not expired and that its distributor is approved.
+- **Communication**
+  - Reminders for meals, workouts and supplements, sent every minute by the scheduler.
+  - In-app notifications and messaging.
+- **Admin**
+  - Review certificates, manage users, handle account-deletion requests and run the supplement registry (with printable QR labels).
+
+## Requirements
+
+- PHP 8.2 or newer (with the `pdo_mysql`, `mbstring`, `openssl` and `fileinfo` extensions) and Composer.
+- MySQL or MariaDB. XAMPP works; the default `.env.example` uses port **3307**.
+- Node.js 20 or newer and npm.
+
+## Setup
+
+### Backend
+
+```bash
+cd backend
+composer install
+cp .env.example .env          # then edit DB_* to match your MySQL
+php artisan key:generate
+php artisan migrate --seed    # creates the schema, exercise library and demo data
+php artisan storage:link      # serves uploaded progress photos
+php artisan serve             # http://127.0.0.1:8000
+```
+
+Run the reminder scheduler in a second terminal:
+
+```bash
+php artisan schedule:work
+```
+
+In production, use a cron entry that runs `php artisan schedule:run` every minute instead.
+
+FitSync settings in `.env`:
+
+| Variable | Default | Meaning |
+|----------|---------|---------|
+| `FITSYNC_TIMEZONE` | `Asia/Damascus` | The platform's day boundaries: what counts as "today", and when reminders and slots fall |
+| `FITSYNC_CURRENCY` | `SYP` | Currency for prices and invoices |
+| `FITSYNC_OTP_LOGIN` | `true` | Require an OTP code on every login |
+| `FITSYNC_OTP_EXPOSE` | `false` | **Development only.** Returns the OTP code in the API response, so the demo runs without a mail server. It only works when `APP_ENV` is `local`. `.env.example` turns it on for the demo. |
+| `FITSYNC_PASSWORD_MAX_AGE_DAYS` | `180` | Password expiry |
+| `FITSYNC_VIDEO_BASE_URL` | `https://meet.jit.si` | Video room host |
+
+Without `FITSYNC_OTP_EXPOSE`, configure `MAIL_*` so that codes are emailed. With the default `MAIL_MAILER=log`, codes are written to `storage/logs/laravel.log`.
+
+### Frontend
+
+```bash
+cd frontend
+npm install
+npm run dev                   # http://localhost:5173
+```
+
+The app calls `http://127.0.0.1:8000/api` by default. To use another API, create `frontend/.env.local` containing:
+
+```
+VITE_API_URL=https://your-api.example.com/api
+```
+
+`npm run build` produces a static site in `frontend/dist`. Its service worker caches the app shell, so it keeps working offline.
+
+### Tests
+
+```bash
+cd backend
+php artisan test              # 67 feature tests, in-memory SQLite
+```
+
+## Demo data
+
+Every demo account uses the password **`DemoPassword!123`**.
+
+| Role | Email |
+|------|-------|
+| Admin | `admin@fitsync.test` |
+| Athlete | `athlete@example.test` (also `other@example.test`) |
+| Trainer | `trainer@example.test` (also `rania.trainer@example.test`) |
+| Trainer awaiting verification | `new.trainer@example.test` |
+| Nutritionist | `nutritionist@example.test` |
+| Gym owner | `owner@example.test` |
+
+**Test cards** for the simulated gateway (any future expiry date and any 3-digit CVC):
+
+| Card number | Result |
+|-------------|--------|
+| `4242 4242 4242 4242` | Approved |
+| `4000 0000 0000 0002` | Declined |
+| `4000 0000 0000 9995` | Insufficient funds |
+
+**Supplement QR codes**: type these on the *Supplement Check* page, or scan a printed label.
+
+| Code | Result |
+|------|--------|
+| `FS-SUP-DEMOWHEYAUTHENTI` | Authentic |
+| `FS-SUP-DEMOOMEGAEXPIRED` | Expired |
+| `FS-SUP-DEMOGAINERUNVERI` | Distributor not approved |
+| Any other code | Unknown product (possible counterfeit) |
+
+## Differences from the original ERD
+
+- The notifications table is called `user_notifications`, so that it does not clash with Laravel's built-in `notifications` table.
+- `payment.membership_id` was added, so that gym membership fees go through the same payments and invoices as bookings.
+- The existing `progress_*` tables, which hold body measurements and goals, were kept alongside the new workout-logging tables.
