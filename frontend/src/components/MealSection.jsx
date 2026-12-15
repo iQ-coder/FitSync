@@ -1,8 +1,11 @@
 
 import { useState } from 'react'
 import AddFoodModal from './AddFoodModal'
+import { usePrefs } from '../lib/prefs'
+import { foodName, servingText } from '../lib/food'
 
 function MealSection({ meal, onAddFood, onEditFood, onDeleteFood }) {
+  const { t, number, lang } = usePrefs()
   const [expanded, setExpanded] = useState(true)
   const [showModal, setShowModal] = useState(false)
   const [editingIndex, setEditingIndex] = useState(null)
@@ -53,14 +56,14 @@ function MealSection({ meal, onAddFood, onEditFood, onDeleteFood }) {
             <div className="meal-icon">{meal.icon}</div>
 
             <div>
-              <h3>{meal.name}</h3>
-              <span>{meal.time}</span>
+              <h3>{t(meal.name)}</h3>
+              <span>{t(meal.time)}</span>
 
               <div className="meal-macros">
-                <strong>{mealTotals.calories} kcal</strong>
-                <span>{mealTotals.protein}g P</span>
-                <span>{mealTotals.carbs}g C</span>
-                <span>{mealTotals.fat}g F</span>
+                <strong>{number(mealTotals.calories)} {t('kcal')}</strong>
+                <span>{t('{n}g P', { n: number(mealTotals.protein, 1) })}</span>
+                <span>{t('{n}g C', { n: number(mealTotals.carbs, 1) })}</span>
+                <span>{t('{n}g F', { n: number(mealTotals.fat, 1) })}</span>
               </div>
             </div>
           </div>
@@ -73,7 +76,7 @@ function MealSection({ meal, onAddFood, onEditFood, onDeleteFood }) {
                 openAddModal()
               }}
             >
-              + Add Food
+              + {t('Add Food')}
             </button>
 
             <span>{expanded ? '⌃' : '⌄'}</span>
@@ -85,15 +88,15 @@ function MealSection({ meal, onAddFood, onEditFood, onDeleteFood }) {
             {meal.foods.map((food, index) => (
               <div className="food-row" key={`${food.name}-${index}`}>
                 <div className="food-details">
-                  <h4>{food.name}</h4>
-                  <p>{food.description}</p>
+                  <h4>{foodName(food.name, t)}</h4>
+                  <p>{servingText(food.description, lang)}</p>
                 </div>
 
                 <div className="food-nutrition">
-                  <strong>{food.calories} kcal</strong>
+                  <strong>{number(food.calories)} {t('kcal')}</strong>
 
                   <span>
-                    {food.protein}g P · {food.carbs}g C · {food.fat}g F
+                    {t('{n}g P', { n: number(food.protein, 1) })} · {t('{n}g C', { n: number(food.carbs, 1) })} · {t('{n}g F', { n: number(food.fat, 1) })}
                   </span>
 
                   <div className="food-actions">
@@ -102,7 +105,7 @@ function MealSection({ meal, onAddFood, onEditFood, onDeleteFood }) {
                       className="food-edit-button"
                       onClick={() => openEditModal(index)}
                     >
-                      Edit
+                      {t('Edit')}
                     </button>
 
                     <button
@@ -110,7 +113,7 @@ function MealSection({ meal, onAddFood, onEditFood, onDeleteFood }) {
                       className="food-delete-button"
                       onClick={() => onDeleteFood(meal.name, index)}
                     >
-                      Delete
+                      {t('Delete')}
                     </button>
                   </div>
                 </div>
@@ -119,7 +122,7 @@ function MealSection({ meal, onAddFood, onEditFood, onDeleteFood }) {
 
             {meal.foods.length === 0 && (
               <p className="empty-meal">
-                No food added yet. Start by adding a meal.
+                {t('No food added yet. Start by adding a meal.')}
               </p>
             )}
           </div>

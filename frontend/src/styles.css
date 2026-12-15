@@ -2893,3 +2893,100 @@ textarea.input {
     display: none;
   }
 }
+
+/* Body map: darker to brighter red = fewer to more sets */
+.body-map {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.body-figures {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
+.body-figures figure {
+  flex: 1;
+  max-width: 170px;
+  margin: 0;
+  text-align: center;
+}
+
+.body-figures svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.body-skin {
+  fill: var(--body-skin);
+}
+
+.muscle {
+  fill: var(--body-muscle);
+  cursor: pointer;
+}
+
+.muscle.active path {
+  stroke: var(--text-primary);
+  stroke-width: 1.5;
+}
+
+.level-1 {
+  fill: var(--body-1);
+  background: var(--body-1);
+}
+
+.level-2 {
+  fill: var(--body-2);
+  background: var(--body-2);
+}
+
+.level-3 {
+  fill: var(--body-3);
+  background: var(--body-3);
+}
+
+.level-4 {
+  fill: var(--body-4);
+  background: var(--body-4);
+}
+
+.body-legend {
+  min-height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.body-legend i {
+  width: 18px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+:root {
+  --body-skin: #34343b;
+  --body-muscle: #4a4a53;
+  --body-1: #74363c;
+  --body-2: #9c2c33;
+  --body-3: #c8242c;
+  --body-4: #ff3b45;
+}
+
+:root[data-theme='light'] {
+  --body-skin: #dcdce2;
+  --body-muscle: #c3c3cc;
+  --body-1: #f0b3b6;
+  --body-2: #e57f84;
+  --body-3: #d8464d;
+  --body-4: #a80d14;
+}
+
+
+.progress-page .page-header {
+  margin-bottom: 22px;
+}

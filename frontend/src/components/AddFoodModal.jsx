@@ -1,15 +1,13 @@
 import { useState, useEffect } from 'react'
 import api from '../services/api'
+import { usePrefs } from '../lib/prefs'
+import { findFood, foodError, foodMatches, foodName, servingText, servingToServer, unitText } from '../lib/food'
 
 // أول رسالة خطأ من استجابة Laravel (422)
 function errorMessage(error) {
   const errors = error.response?.data?.errors
   if (errors) return Object.values(errors)[0]?.[0]
   return error.response?.data?.message || 'Something went wrong, please try again.'
-}
-
-function defaultServing(food) {
-  return food.serving_unit ? `1 ${food.serving_unit}` : '100g'
 }
 
 // Other spellings people type for a brand (Arabic names, no-space variants).
@@ -23,8 +21,9 @@ function brandText(brand) {
 }
 
 function AddFoodModal({ mealName, onClose, onAdd, initialFood = null }) {
-  const [name, setName] = useState(initialFood?.name || '')
-  const [serving, setServing] = useState(initialFood?.description || '')
+  const { t, number, lang } = usePrefs()
+  const [name, setName] = useState(initialFood ? foodName(initialFood.name, t) : '')
+  const [serving, setServing] = useState(servingText(initialFood?.description, lang))
 
   const [catalog, setCatalog] = useState([])
   const [brand, setBrand] = useState('')
@@ -43,20 +42,27 @@ function AddFoodModal({ mealName, onClose, onAdd, initialFood = null }) {
       .catch(() => setCatalog([]))
   }, [])
 
+  // The typed name may be Arabic; the server looks foods up by their English name.
+  const pickedFood = findFood(catalog, name, t)
+  const original = initialFood && name === foodName(initialFood.name, t) ? initialFood.name : null
+  const serverName = pickedFood?.name || original || name.trim()
+  const serverServing = servingToServer(serving)
+  const perUnit = (food) => (food.serving_unit ? `1 ${unitText(food.serving_unit, lang)}` : servingText('100g', lang))
+
   // الباك هو من يحسب السعرات والماكروز: نرسل الاسم والحجم فقط
   useEffect(() => {
     setPreview(null)
     setPreviewError('')
 
-    if (!name.trim() || !serving.trim()) return
+    if (!serverName || !serverServing) return
 
     let cancelled = false
 
     const timer = setTimeout(async () => {
       try {
         const res = await api.post('/foods/calculate', {
-          name: name.trim(),
-          serving: serving.trim(),
+          name: serverName,
+          serving: serverServing,
         })
 
         if (!cancelled) setPreview(res.data)
@@ -69,11 +75,11 @@ function AddFoodModal({ mealName, onClose, onAdd, initialFood = null }) {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [name, serving])
+  }, [serverName, serverServing])
 
   function pickFood(food) {
-    setName(food.name)
-    setServing((current) => current.trim() || defaultServing(food))
+    setName(foodName(food.name, t))
+    setServing((current) => current.trim() || perUnit(food))
   }
 
   async function handleSubmit(event) {
@@ -87,7 +93,7 @@ function AddFoodModal({ mealName, onClose, onAdd, initialFood = null }) {
     try {
       await onAdd({
         name: preview.food.name,
-        serving: serving.trim(),
+        serving: serverServing,
       })
 
       onClose()
@@ -97,16 +103,12 @@ function AddFoodModal({ mealName, onClose, onAdd, initialFood = null }) {
     }
   }
 
-  const query = name.trim().toLowerCase()
   const brands = [...new Set(catalog.map((food) => food.brand).filter(Boolean))].sort()
   const visibleFoods = catalog.filter(
     (food) =>
       (!brand || food.brand === brand) &&
-      (!query ||
-        food.name.toLowerCase().includes(query) ||
-        brandText(food.brand).includes(query))
+      foodMatches(food, name, t, brandText(food.brand))
   )
-  const pickedFood = catalog.find((food) => food.name.toLowerCase() === query)
 
   const nutrition = preview?.nutrition
 
@@ -118,10 +120,10 @@ function AddFoodModal({ mealName, onClose, onAdd, initialFood = null }) {
       >
         <div className="modal-header">
           <div>
-            <span className="eyebrow">NUTRITION TRACKER</span>
-            <h2>{isEditing ? 'Edit Food' : 'Add Food'}</h2>
+            <span className="eyebrow">{t('NUTRITION TRACKER')}</span>
+            <h2>{isEditing ? t('Edit Food') : t('Add Food')}</h2>
             <p>
-              {isEditing ? 'Update' : 'Add an entry to'} {mealName}.
+              {isEditing ? t('Update {meal}.', { meal: t(mealName) }) : t('Add an entry to {meal}.', { meal: t(mealName) })}
             </p>
           </div>
 
@@ -136,19 +138,19 @@ function AddFoodModal({ mealName, onClose, onAdd, initialFood = null }) {
 
         <form onSubmit={handleSubmit}>
           <label>
-            Food name
+            {t('Food name')}
             <input
               name="name"
               value={name}
               onChange={(event) => setName(event.target.value)}
-              placeholder="e.g. Chicken Breast"
+              placeholder={t('e.g. Chicken Breast')}
               autoComplete="off"
               required
             />
           </label>
 
           {brands.length > 0 && (
-            <div className="food-chips brand-filter" role="group" aria-label="Filter by brand">
+            <div className="food-chips brand-filter" role="group" aria-label={t('Filter by brand')}>
               {['', ...brands].map((item) => (
                 <button
                   type="button"
@@ -157,8 +159,8 @@ function AddFoodModal({ mealName, onClose, onAdd, initialFood = null }) {
                   aria-pressed={brand === item}
                   onClick={() => setBrand(item)}
                 >
-                  <span>{item || 'All foods'}</span>
-                  {item && <small>Syrian brand</small>}
+                  <span>{item ? t(item) : t('All foods')}</span>
+                  {item && <small>{t('Syrian brand')}</small>}
                 </button>
               ))}
             </div>
@@ -171,17 +173,17 @@ function AddFoodModal({ mealName, onClose, onAdd, initialFood = null }) {
                   type="button"
                   key={food.food_id}
                   className={
-                    food.name.toLowerCase() === query
+                    food === pickedFood
                       ? 'food-chip active'
                       : 'food-chip'
                   }
                   onClick={() => pickFood(food)}
                 >
                   <span>
-                    {food.emoji || '🍽'} {food.name}
+                    {food.emoji || '🍽'} {foodName(food.name, t)}
                   </span>
                   <small>
-                    per {food.serving_unit ? `1 ${food.serving_unit}` : '100g'}
+                    {t('per {unit}', { unit: perUnit(food) })}
                   </small>
                 </button>
               ))}
@@ -189,53 +191,53 @@ function AddFoodModal({ mealName, onClose, onAdd, initialFood = null }) {
           )}
 
           <label>
-            Serving size
+            {t('Serving size')}
             <input
               name="serving"
               value={serving}
               onChange={(event) => setServing(event.target.value)}
-              placeholder="e.g. 200g  or  3 eggs"
+              placeholder={t('e.g. 200g  or  3 eggs')}
               autoComplete="off"
               required
             />
           </label>
 
           <div className="form-divider">
-            NUTRITION (CALCULATED AUTOMATICALLY)
+            {t('NUTRITION (CALCULATED AUTOMATICALLY)')}
           </div>
 
           {nutrition ? (
             <div className="nutrition-preview">
               <div>
-                <strong>{Math.round(nutrition.calories)}</strong>
-                <span>kcal</span>
+                <strong>{number(nutrition.calories)}</strong>
+                <span>{t('kcal')}</span>
               </div>
               <div>
-                <strong>{Math.round(nutrition.protein_g)}g</strong>
-                <span>Protein</span>
+                <strong>{number(nutrition.protein_g)} {t('g')}</strong>
+                <span>{t('Protein')}</span>
               </div>
               <div>
-                <strong>{Math.round(nutrition.carbs_g)}g</strong>
-                <span>Carbs</span>
+                <strong>{number(nutrition.carbs_g)} {t('g')}</strong>
+                <span>{t('Carbs')}</span>
               </div>
               <div>
-                <strong>{Math.round(nutrition.fat_g)}g</strong>
-                <span>Fat</span>
+                <strong>{number(nutrition.fat_g)} {t('g')}</strong>
+                <span>{t('Fat')}</span>
               </div>
             </div>
           ) : (
             <p className="preview-hint">
-              {previewError || 'Enter a food and a serving size to see the nutrition.'}
+              {previewError ? foodError(previewError, t) : t('Enter a food and a serving size to see the nutrition.')}
             </p>
           )}
 
           {pickedFood?.brand && (
             <p className="preview-hint">
-              Typical values for this kind of product. Check the {pickedFood.brand} package label for exact numbers.
+              {t('Typical values for this kind of product. Check the {brand} package label for exact numbers.', { brand: t(pickedFood.brand) })}
             </p>
           )}
 
-          {submitError && <p className="form-error">{submitError}</p>}
+          {submitError && <p className="form-error">{foodError(submitError, t)}</p>}
 
           <div className="modal-actions">
             <button
@@ -243,7 +245,7 @@ function AddFoodModal({ mealName, onClose, onAdd, initialFood = null }) {
               className="cancel-button"
               onClick={onClose}
             >
-              Cancel
+              {t('Cancel')}
             </button>
 
             <button
@@ -251,7 +253,7 @@ function AddFoodModal({ mealName, onClose, onAdd, initialFood = null }) {
               className="save-food-button"
               disabled={!preview || saving}
             >
-              {isEditing ? 'Save Changes' : 'Add Food'}
+              {isEditing ? t('Save Changes') : t('Add Food')}
             </button>
           </div>
         </form>

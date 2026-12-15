@@ -7,6 +7,7 @@ use App\Models\TrainingLog;
 use App\Models\TrainingPlan;
 use App\Models\TrainingPlanExercise;
 use App\Models\User;
+use App\Support\Muscles;
 use App\Models\WorkoutSet;
 use Database\Seeders\ExerciseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -145,6 +146,29 @@ class WorkoutLoggerTest extends TestCase
         $this->assertSame(1, $stats['streak_weeks']);
         $this->assertSame(2, $stats['total_workouts']);
         $this->assertSame([['muscle_group' => 'legs', 'sets' => 2], ['muscle_group' => 'chest', 'sets' => 1]], $stats['muscle_split_30d']);
+        $this->assertContains('quads', array_column($stats['muscles_30d'], 'muscle'));
+    }
+
+    public function test_muscles_count_main_sets_full_and_helpers_half(): void
+    {
+        $id = $this->workout([$this->bench([
+            ['set_type' => 'warmup', 'weight_kg' => 40, 'reps' => 10, 'is_completed' => true], // not counted
+            ['weight_kg' => 60, 'reps' => 8, 'is_completed' => true],
+            ['weight_kg' => 60, 'reps' => 7, 'is_completed' => true],
+            ['weight_kg' => 60, 'reps' => 6, 'is_completed' => true],
+        ])])->json('data.session_id');
+
+        $expected = ['chest' => 3, 'shoulders' => 1.5, 'triceps' => 1.5];
+        $this->assertEquals($expected, array_column($this->getJson("/api/workouts/{$id}")->json('data.muscles'), 'sets', 'muscle'));
+        $this->assertEquals($expected, array_column($this->getJson('/api/workouts/stats')->json('data.muscles_30d'), 'sets', 'muscle'));
+    }
+
+    public function test_every_library_exercise_has_a_muscle_map(): void
+    {
+        foreach (Exercise::all() as $e) {
+            // Unknown group: only the by-name map can answer.
+            $this->assertNotEmpty(Muscles::of($e->name, null)[0], $e->name);
+        }
     }
 
     public function test_workout_from_trainer_plan_updates_plan_log(): void

@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from 'react'
 import api, { errorMessage } from '../services/api'
+import { usePrefs } from '../lib/prefs'
 
 // Uses the shared client (Bearer token, offline cache).
 async function apiRequest(path, options = {}) {
@@ -25,11 +26,6 @@ function getToday() {
 function parseISO(iso) {
   const [y, m, d] = iso.split('-').map(Number)
   return new Date(y, m - 1, d)
-}
-
-function formatDate(iso) {
-  if (!iso) return '—'
-  return parseISO(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }
 
 function daysAgo(iso) {
@@ -73,6 +69,7 @@ const emptyMeasure = { date: null, chest: 0, waist: 0, hips: 0, arm: 0, thigh: 0
 const emptyMeasureForm = { chest: '', waist: '', hips: '', arm: '', thigh: '' }
 
 function WeightChart({ entries, goal }) {
+  const { t, number, shortDate } = usePrefs()
   const W = 600
   const H = 240
   const padL = 44
@@ -81,7 +78,7 @@ function WeightChart({ entries, goal }) {
   const padB = 28
 
   if (entries.length < 2) {
-    return <p className="pg-empty">Add at least two entries to see the chart.</p>
+    return <p className="pg-empty">{t('Add at least two entries to see the chart.')}</p>
   }
 
   const values = entries.map((e) => Number(e.weight))
@@ -98,12 +95,12 @@ function WeightChart({ entries, goal }) {
   const labelIdx = [...new Set([0, Math.floor((entries.length - 1) / 2), entries.length - 1])]
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Weight chart">
-      {ticks.map((t, i) => (
-        <g key={`tick-${i}-${t.toFixed(2)}`}>
-          <line x1={padL} x2={W - padR} y1={y(t)} y2={y(t)} stroke="#2a2a31" strokeWidth="1" />
-          <text x={padL - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fill="#8b8b95">
-            {t.toFixed(0)}
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={t('Weight chart')} style={{ direction: 'ltr' }}>
+      {ticks.map((tick, i) => (
+        <g key={`tick-${i}-${tick.toFixed(2)}`}>
+          <line x1={padL} x2={W - padR} y1={y(tick)} y2={y(tick)} stroke="var(--border)" strokeWidth="1" />
+          <text x={padL - 8} y={y(tick) + 4} textAnchor="end" fontSize="11" fill="#8b8b95">
+            {number(tick)}
           </text>
         </g>
       ))}
@@ -120,7 +117,7 @@ function WeightChart({ entries, goal }) {
             strokeDasharray="6 5"
           />
           <text x={W - padR} y={y(Number(goal)) - 6} textAnchor="end" fontSize="11" fill="#22c55e">
-            Goal {goal} kg
+            {t('Goal {n} kg', { n: number(goal, 1) })}
           </text>
         </g>
       )}
@@ -156,7 +153,7 @@ function WeightChart({ entries, goal }) {
           fontSize="11"
           fill="#8b8b95"
         >
-          {formatDate(entries[i].date)}
+          {shortDate(entries[i].date)}
         </text>
       ))}
     </svg>
@@ -164,6 +161,7 @@ function WeightChart({ entries, goal }) {
 }
 
 export default function Progress() {
+  const { t, number, shortDate, lang } = usePrefs()
   const [weights, setWeights] = useState([]) // useState(initialWeights)
   const [goal, setGoal] = useState(0) // useState(72)
   const [goalInput, setGoalInput] = useState('') // useState('72')
@@ -374,57 +372,70 @@ export default function Progress() {
   }
 
   const toneClass = (good, diff) => (diff === 0 ? 'pg-neutral' : good ? 'pg-good' : 'pg-bad')
-  const sign = (n) => (n > 0 ? `+${n.toFixed(1)}` : n.toFixed(1))
+  // Intl adds the marks that keep the sign on the correct side in Arabic.
+  const sign = (n) =>
+    new Intl.NumberFormat(lang === 'ar' ? 'ar-SY' : 'en-GB', {
+      signDisplay: 'exceptZero',
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    }).format(n)
+  const kg = (n) => `${number(n, 1)} ${t('kg')}`
+  const cm = (n) => `${number(n, 1)} ${t('cm')}`
+  // Photos without a caption are stored as "Photo 3".
+  const photoLabel = (text) => {
+    const auto = /^Photo (\d+)$/.exec(text || '')
+    return auto ? t('Photo {n}', { n: number(auto[1]) }) : text || ''
+  }
 
   return (
     <div className="progress-page">
       <style>{css}</style>
         <header className="page-header">
           <div>
-            <span className="eyebrow">YOUR TRANSFORMATION JOURNEY</span>
-            <h1>Progress</h1>
-            <p>Monitor your weight, body measurements, and progress photos over time.</p>
+            <span className="eyebrow">{t('YOUR TRANSFORMATION JOURNEY')}</span>
+            <h1>{t('Progress')}</h1>
+            <p>{t('Monitor your weight, body measurements, and progress photos over time.')}</p>
           </div>
         </header>
 
-        {error && <div className="pg-error">{error}</div>}
-        {loading && <p className="pg-empty" style={{ marginBottom: 20 }}>Loading progress...</p>}
+        {error && <div className="pg-error">{t(error)}</div>}
+        {loading && <p className="pg-empty" style={{ marginBottom: 20 }}>{t('Loading...')}</p>}
 
         {/* Summary */}
         <section className="pg-stats">
           <div className="pg-card">
-            <div className="pg-label">Current weight</div>
+            <div className="pg-label">{t('Current weight')}</div>
             <div className="pg-value">
-              {current} <small>kg</small>
+              {number(current, 1)} <small>{t('kg')}</small>
             </div>
             <div className={toneClass(changeIsGood, change)}>
-              {sign(change)} kg since start
+              {t('{n} since start', { n: `${sign(change)} ${t('kg')}` })}
             </div>
           </div>
 
           <div className="pg-card">
-            <div className="pg-label">Goal weight</div>
+            <div className="pg-label">{t('Goal weight')}</div>
             <div className="pg-value">
-              {goal} <small>kg</small>
+              {number(goal, 1)} <small>{t('kg')}</small>
             </div>
-            <div className="pg-neutral">{Math.abs(toGo).toFixed(1)} kg to go</div>
+            <div className="pg-neutral">{t('{n} to go', { n: kg(Math.abs(toGo)) })}</div>
           </div>
 
           <div className="pg-card">
-            <div className="pg-label">Goal progress</div>
-            <div className="pg-value">{Math.round(percent)}%</div>
+            <div className="pg-label">{t('Goal progress')}</div>
+            <div className="pg-value">{number(percent)}%</div>
             <div className="pg-bar">
               <div className="pg-bar-fill" style={{ width: `${percent}%` }} />
             </div>
           </div>
 
           <div className="pg-card">
-            <div className="pg-label">Waist</div>
+            <div className="pg-label">{t('Waist')}</div>
             <div className="pg-value">
-              {lastM.waist} <small>cm</small>
+              {number(lastM.waist, 1)} <small>{t('cm')}</small>
             </div>
             <div className={toneClass(waistChange <= 0, waistChange)}>
-              {sign(waistChange)} cm since start
+              {t('{n} since start', { n: `${sign(waistChange)} ${t('cm')}` })}
             </div>
           </div>
         </section>
@@ -432,21 +443,21 @@ export default function Progress() {
         {/* Weight */}
         <section className="pg-section">
           <div className="pg-heading">
-            <h2>Weight Tracking</h2>
+            <h2>{t('Weight Tracking')}</h2>
 
             <div className="pg-tabs">
               {[
                 { label: '30 days', value: 30 },
                 { label: '90 days', value: 90 },
                 { label: 'All', value: 'all' },
-              ].map((t) => (
+              ].map((tab) => (
                 <button
-                  key={t.label}
+                  key={tab.label}
                   type="button"
-                  className={range === t.value ? 'active' : ''}
-                  onClick={() => setRange(t.value)}
+                  className={range === tab.value ? 'active' : ''}
+                  onClick={() => setRange(tab.value)}
                 >
-                  {t.label}
+                  {t(tab.label)}
                 </button>
               ))}
             </div>
@@ -460,7 +471,7 @@ export default function Progress() {
             <div className="pg-card">
               <form className="pg-form" onSubmit={handleAddWeight}>
                 <label>
-                  Date
+                  {t('Date')}
                   <input
                     type="date"
                     value={newDate}
@@ -469,22 +480,22 @@ export default function Progress() {
                   />
                 </label>
                 <label>
-                  Weight (kg)
+                  {t('Weight (kg)')}
                   <input
                     type="number"
                     step="0.1"
                     min="0"
                     value={newWeight}
                     onChange={(e) => setNewWeight(e.target.value)}
-                    placeholder="e.g. 76.0"
+                    placeholder={t('e.g. 76.0')}
                   />
                 </label>
-                <button type="submit" className="pg-btn">Add</button>
+                <button type="submit" className="pg-btn">{t('Add')}</button>
               </form>
 
               <form className="pg-form pg-goal-form" onSubmit={handleSaveGoal}>
                 <label>
-                  Goal (kg)
+                  {t('Goal (kg)')}
                   <input
                     type="number"
                     step="0.1"
@@ -493,7 +504,7 @@ export default function Progress() {
                     onChange={(e) => setGoalInput(e.target.value)}
                   />
                 </label>
-                <button type="submit" className="pg-btn pg-btn-ghost">Save goal</button>
+                <button type="submit" className="pg-btn pg-btn-ghost">{t('Save goal')}</button>
               </form>
 
               <div className="pg-log">
@@ -503,8 +514,8 @@ export default function Progress() {
 
                   return (
                     <div className="pg-log-row" key={entry.date}>
-                      <span className="pg-log-date">{formatDate(entry.date)}</span>
-                      <strong>{entry.weight} kg</strong>
+                      <span className="pg-log-date">{shortDate(entry.date)}</span>
+                      <strong>{kg(entry.weight)}</strong>
                       <span
                         className={
                           diff === null ? 'pg-neutral' : toneClass(wantsLoss ? diff <= 0 : diff >= 0, diff)
@@ -516,7 +527,7 @@ export default function Progress() {
                         type="button"
                         className="pg-del"
                         onClick={() => handleDeleteWeight(entry.date)}
-                        aria-label="Delete entry"
+                        aria-label={t('Delete entry')}
                       >
                         ×
                       </button>
@@ -531,8 +542,8 @@ export default function Progress() {
         {/* Measurements */}
         <section className="pg-section">
           <div className="pg-heading">
-            <h2>Body Measurements</h2>
-            <span>Last updated {formatDate(lastM.date)}</span>
+            <h2>{t('Body Measurements')}</h2>
+            <span>{t('Last updated {date}', { date: shortDate(lastM.date) })}</span>
           </div>
 
           <div className="pg-two">
@@ -540,10 +551,10 @@ export default function Progress() {
               <table className="pg-table">
                 <thead>
                   <tr>
-                    <th>Measurement</th>
-                    <th>Start</th>
-                    <th>Current</th>
-                    <th>Change</th>
+                    <th>{t('Measurement')}</th>
+                    <th>{t('Start')}</th>
+                    <th>{t('Current')}</th>
+                    <th>{t('Change')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -553,10 +564,10 @@ export default function Progress() {
 
                     return (
                       <tr key={m.key}>
-                        <td>{m.label}</td>
-                        <td>{firstM[m.key]} cm</td>
-                        <td><strong>{lastM[m.key]} cm</strong></td>
-                        <td className={toneClass(good, diff)}>{sign(diff)} cm</td>
+                        <td>{t(m.label)}</td>
+                        <td>{cm(firstM[m.key])}</td>
+                        <td><strong>{cm(lastM[m.key])}</strong></td>
+                        <td className={toneClass(good, diff)}>{sign(diff)} {t('cm')}</td>
                       </tr>
                     )
                   })}
@@ -568,7 +579,7 @@ export default function Progress() {
               <form className="pg-form pg-measure-form" onSubmit={handleAddMeasurement}>
                 {metrics.map((m) => (
                   <label key={m.key}>
-                    {m.label} (cm)
+                    {t(m.label)} ({t('cm')})
                     <input
                       type="number"
                       step="0.1"
@@ -581,7 +592,7 @@ export default function Progress() {
                     />
                   </label>
                 ))}
-                <button type="submit" className="pg-btn">Save measurements</button>
+                <button type="submit" className="pg-btn">{t('Save measurements')}</button>
               </form>
             </div>
           </div>
@@ -590,10 +601,10 @@ export default function Progress() {
         {/* Photos */}
         <section className="pg-section">
           <div className="pg-heading">
-            <h2>Progress Photos</h2>
+            <h2>{t('Progress Photos')}</h2>
 
             <label className="pg-btn pg-upload">
-              + Add photo
+              + {t('Add photo')}
               <input type="file" accept="image/*" onChange={handlePhoto} hidden />
             </label>
           </div>
@@ -603,7 +614,7 @@ export default function Progress() {
               <div className="pg-photo" key={photo.id}>
                 <div className="pg-photo-frame">
                   {photo.url ? (
-                    <img src={photo.url} alt={photo.label} />
+                    <img src={photo.url} alt={photoLabel(photo.label)} />
                   ) : (
                     <div className="pg-photo-empty">📷</div>
                   )}
@@ -612,15 +623,15 @@ export default function Progress() {
                     type="button"
                     className="pg-del pg-photo-del"
                     onClick={() => handleDeletePhoto(photo)}
-                    aria-label="Delete photo"
+                    aria-label={t('Delete photo')}
                   >
                     ×
                   </button>
                 </div>
 
                 <div className="pg-photo-meta">
-                  <strong>{photo.label}</strong>
-                  <span>{formatDate(photo.date)}</span>
+                  <strong>{photoLabel(photo.label)}</strong>
+                  <span>{shortDate(photo.date)}</span>
                 </div>
               </div>
             ))}
@@ -668,14 +679,14 @@ const css = `
 .pg-del:hover { color:var(--danger); }
 .pg-empty { color:var(--text-secondary); margin:0; }
 .pg-table { width:100%; border-collapse:collapse; color:var(--text-primary); }
-.pg-table th { text-align:left; font-size:12px; letter-spacing:.1em; text-transform:uppercase; color:var(--text-secondary); padding:0 0 12px; }
+.pg-table th { text-align:start; font-size:12px; letter-spacing:.1em; text-transform:uppercase; color:var(--text-secondary); padding:0 0 12px; }
 .pg-table td { padding:14px 0; border-top:1px solid var(--border); }
 .pg-photos { display:grid; grid-template-columns:repeat(auto-fill, minmax(180px, 1fr)); gap:16px; }
 .pg-photo { background:var(--bg-card); border:1px solid var(--border); border-radius:16px; overflow:hidden; }
 .pg-photo-frame { position:relative; aspect-ratio:3 / 4; background:var(--bg-input); }
 .pg-photo-frame img { width:100%; height:100%; object-fit:cover; display:block; }
 .pg-photo-empty { width:100%; height:100%; display:flex; align-items:center; justify-content:center; font-size:42px; background:linear-gradient(160deg, var(--bg-raised), var(--bg-input)); }
-.pg-photo-del { position:absolute; top:8px; right:8px; background:rgba(0,0,0,.6); border-radius:8px; width:28px; height:28px; color:var(--text-primary); }
+.pg-photo-del { position:absolute; top:8px; inset-inline-end:8px; background:rgba(0,0,0,.6); border-radius:8px; width:28px; height:28px; color:var(--text-primary); }
 .pg-photo-meta { display:flex; justify-content:space-between; padding:12px 14px; color:var(--text-primary); font-size:14px; }
 .pg-photo-meta span { color:var(--text-secondary); }
 .pg-error { background:var(--primary-soft); border:1px solid var(--primary-border); color:var(--primary-text); padding:12px 16px; border-radius:12px; margin-bottom:20px; font-size:14px; }

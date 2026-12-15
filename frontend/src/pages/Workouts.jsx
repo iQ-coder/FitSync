@@ -5,10 +5,11 @@ import { useNotify } from '../lib/notify'
 import { usePrefs } from '../lib/prefs'
 import { Link, navigate } from '../lib/router'
 import BarChart from '../components/BarChart'
+import BodyMap from '../components/BodyMap'
 import LineChart from '../components/LineChart'
 import ExerciseBlock from '../components/ExerciseBlock'
 import ExercisePicker, { label } from '../components/ExercisePicker'
-import { Button, Card, DAYS, Empty, ErrorBox, Field, Input, Loader, Modal, Page, Progress, Select, Stat, Textarea } from '../components/ui'
+import { Button, Card, DAYS, Empty, ErrorBox, Field, Input, Loader, Modal, Page, Select, Stat, Textarea } from '../components/ui'
 import { exerciseListActions, supersetLetters } from './LiveWorkout'
 import {
   clearLiveWorkout,
@@ -128,7 +129,6 @@ export default function Workouts() {
 
   const s = stats.data?.data
   const thisWeek = s?.weeks?.[s.weeks.length - 1]
-  const maxMuscle = Math.max(1, ...(s?.muscle_split_30d || []).map((m) => m.sets))
 
   return (
     <Page eyebrow={t('YOUR TRAINING')} title={t('Workouts')} subtitle={t('Log every set, beat last time, and watch your strength grow.')}>
@@ -297,20 +297,12 @@ export default function Workouts() {
             )}
           </Card>
           <Card title={t('Muscles trained')} subtitle={t('Working sets, last 30 days')}>
-            {(s?.muscle_split_30d || []).length === 0 ? (
+            {!s ? (
+              <Loader />
+            ) : (s.muscles_30d || []).length === 0 ? (
               <p className="muted m0">{t('Log a workout to see which muscles you train most.')}</p>
             ) : (
-              <div className="stack-sm">
-                {s.muscle_split_30d.map((m) => (
-                  <div key={m.muscle_group}>
-                    <div className="row between small">
-                      <span>{t(label(m.muscle_group))}</span>
-                      <span className="muted">{t('{n} sets', { n: m.sets })}</span>
-                    </div>
-                    <Progress value={m.sets} max={maxMuscle} />
-                  </div>
-                ))}
-              </div>
+              <BodyMap muscles={s.muscles_30d} />
             )}
           </Card>
         </div>
@@ -481,6 +473,12 @@ export function WorkoutDetail({ id }) {
                   </li>
                 ))}
               </ul>
+            </Card>
+          )}
+
+          {w.muscles?.length > 0 && (
+            <Card title={t('Muscles trained')}>
+              <BodyMap muscles={w.muscles} />
             </Card>
           )}
 

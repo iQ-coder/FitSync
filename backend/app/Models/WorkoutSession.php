@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Muscles;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -66,6 +67,11 @@ class WorkoutSession extends Model
     {
         return array_merge($this->toSummaryArray(), [
             'exercises' => $this->exercises->map(fn (WorkoutExercise $e) => $e->toApiArray())->values(),
+            'muscles' => Muscles::tally($this->exercises->map(fn (WorkoutExercise $e) => [
+                'name' => $e->exercise_name,
+                'group' => $e->exercise?->muscle_group,
+                'sets' => $e->sets->where('set_type', '!=', 'warmup')->count(),
+            ])),
         ]);
     }
 }

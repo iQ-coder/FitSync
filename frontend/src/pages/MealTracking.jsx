@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import api from '../services/api'
-import { todayISO } from '../lib/prefs'
+import { todayISO, usePrefs } from '../lib/prefs'
 
 import NutritionSummary from '../components/NutritionSummary'
 import MacroProgress from '../components/MacroProgress'
@@ -26,15 +26,6 @@ function shiftDate(iso, days) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 }
 
-function formatHeaderDate(iso) {
-  const [y, m, d] = iso.split('-').map(Number)
-  const label = new Date(y, m - 1, d).toLocaleDateString('en-US', {
-    month: 'long',
-    day: 'numeric',
-  })
-
-  return iso === getToday() ? `Today, ${label}` : label
-}
 // الصيغة التي يطلبها الباك: 2026-11-19T03:10:00+03:00
 function nowWithOffset() {
   const d = new Date(Date.now() - 60000)
@@ -75,6 +66,7 @@ function buildMeals(logs) {
 }
 
 function MealTracking() {
+  const { t, shortDate } = usePrefs()
   const [mealData, setMealData] = useState(buildMeals([]))
   const [loading, setLoading] = useState(true)
     const [selectedDate, setSelectedDate] = useState(getToday())
@@ -161,20 +153,21 @@ function MealTracking() {
     <div className="meal-tracking">
         <header className="page-header">
           <div>
-            <span className="eyebrow">YOUR HEALTH, YOUR CONTROL</span>
-            <h1>Nutrition</h1>
+            <span className="eyebrow">{t('YOUR HEALTH, YOUR CONTROL')}</span>
+            <h1>{t('Nutrition')}</h1>
             <p>
-              Track your meals, monitor your macros, and reach your goals.
+              {t('Track your meals, monitor your macros, and reach your goals.')}
             </p>
           </div>
 
                     <div className="date-navigation">
-            <button type="button" onClick={() => setSelectedDate(shiftDate(selectedDate, -1))}>‹</button>
-            <span>{formatHeaderDate(selectedDate)}</span>
+            <button type="button" onClick={() => setSelectedDate(shiftDate(selectedDate, -1))} aria-label={t('Previous day')}>‹</button>
+            <span>{selectedDate === getToday() ? t('Today, {date}', { date: shortDate(selectedDate) }) : shortDate(selectedDate)}</span>
             <button
               type="button"
               onClick={() => setSelectedDate(shiftDate(selectedDate, 1))}
               disabled={selectedDate >= getToday()}
+              aria-label={t('Next day')}
             >
               ›
             </button>
@@ -190,8 +183,8 @@ function MealTracking() {
 
         <section className="meals-section">
           <div className="section-heading">
-            <h2>Today's Meals</h2>
-            <span>Food diary</span>
+            <h2>{t("Today's Meals")}</h2>
+            <span>{t('Food diary')}</span>
           </div>
 
           <div className="meals-list">
