@@ -6,6 +6,8 @@ import { useOnline } from '../lib/hooks'
 import { Link, navigate } from '../lib/router'
 import { Avatar } from './ui'
 import ErrorBoundary from './ErrorBoundary'
+import { useLiveWorkout } from '../lib/workout'
+import { LiveBanner } from '../pages/Workouts'
 
 export const NAV = {
   athlete: [
@@ -232,6 +234,17 @@ export function OfflineBanner() {
   return <div className="offline-banner">{t('You are offline. Showing the last saved data; changes need a connection.')}</div>
 }
 
+/** Floating shortcut back to a workout in progress, on every other page. */
+function LiveWorkoutStrip({ path }) {
+  const workout = useLiveWorkout()
+  if (!workout || path === '/workouts/live' || path === '/workouts') return null
+  return (
+    <div className="live-strip">
+      <LiveBanner workout={workout} compact />
+    </div>
+  )
+}
+
 export default function Layout({ path, children }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const { user } = useAuth()
@@ -254,6 +267,7 @@ export default function Layout({ path, children }) {
         <main className="main-content">
           {/* key: a new page starts with a fresh boundary */}
           <ErrorBoundary key={path}>{children}</ErrorBoundary>
+          <LiveWorkoutStrip path={path} />
         </main>
       </div>
     </div>

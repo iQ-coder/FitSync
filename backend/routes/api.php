@@ -24,6 +24,7 @@ use App\Http\Controllers\Api\SlotController;
 use App\Http\Controllers\Api\SupplementController;
 use App\Http\Controllers\Api\TrainerController;
 use App\Http\Controllers\Api\VerificationController;
+use App\Http\Controllers\Api\WorkoutController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -109,6 +110,21 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::post('/training-logs', [AthleteTrainingController::class, 'log']);
         Route::get('/workout-sessions', [AthleteTrainingController::class, 'sessions']);
         Route::post('/workout-sessions', [AthleteTrainingController::class, 'storeSession']);
+
+        // Set-by-set workout logger
+        Route::get('/workouts', [WorkoutController::class, 'index']);
+        Route::post('/workouts', [WorkoutController::class, 'store']);
+        Route::get('/workouts/stats', [WorkoutController::class, 'stats']);
+        Route::get('/workouts/previous', [WorkoutController::class, 'previous']);
+        Route::get('/workouts/{id}', [WorkoutController::class, 'show'])->whereNumber('id');
+        Route::patch('/workouts/{id}', [WorkoutController::class, 'update'])->whereNumber('id');
+        Route::delete('/workouts/{id}', [WorkoutController::class, 'destroy'])->whereNumber('id');
+        Route::get('/exercises/{id}/history', [WorkoutController::class, 'exerciseHistory'])->whereNumber('id');
+        Route::get('/routines', [WorkoutController::class, 'routines']);
+        Route::post('/routines', [WorkoutController::class, 'storeRoutine']);
+        Route::get('/routines/{id}', [WorkoutController::class, 'showRoutine'])->whereNumber('id');
+        Route::put('/routines/{id}', [WorkoutController::class, 'updateRoutine'])->whereNumber('id');
+        Route::delete('/routines/{id}', [WorkoutController::class, 'destroyRoutine'])->whereNumber('id');
 
         Route::get('/nutrition-plans', [AthleteNutritionController::class, 'plans']);
 

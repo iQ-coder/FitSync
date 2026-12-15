@@ -47,6 +47,7 @@ class TrainingPlanExercise extends Model
             'name' => $this->exercise?->name,
             'muscle_group' => $this->exercise?->muscle_group,
             'equipment' => $this->exercise?->equipment,
+            'tracking' => $this->exercise?->tracking ?? 'weight_reps',
             'instructions' => $this->exercise?->instructions,
             'day_of_week' => $this->day_of_week,
             'sets' => $this->sets,
