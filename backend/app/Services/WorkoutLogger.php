@@ -280,6 +280,7 @@ class WorkoutLogger
                 'tracking' => $tracking,
                 'instructions' => $exercise->instructions,
                 'video_url' => $exercise->video_url,
+                'muscles' => $exercise->muscles,
             ],
             'records' => $all->isEmpty() ? null : self::bests($all, $tracking) + [
                 'best_set' => $this->bestSetLabel($all, $tracking),

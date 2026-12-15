@@ -1,6 +1,9 @@
 /* Arabic translations. Keys are the English strings used in t('...').
    Missing keys fall back to English. */
+import steps from './arSteps.js'
+
 const ar = {
+  ...steps,
   // Navigation & roles
   'MAIN MENU': 'القائمة الرئيسية',
   TOOLS: 'أدوات',
@@ -1036,7 +1039,7 @@ const ar = {
   'was {v}': 'كان {v}',
   'This workout was logged without exercise details.': 'سُجّل هذا التمرين بدون تفاصيل التمارين.',
   'Superset {x}': 'سوبرسِت {x}',
-  'SET': 'المجموعة',
+  'SET': 'مجموعة',
   'WEIGHT & REPS': 'الوزن والتكرارات',
   'Est. 1RM': '1RM تقديري',
   'Personal record': 'رقم قياسي شخصي',
@@ -1067,6 +1070,12 @@ const ar = {
   'Log this exercise in at least two workouts to see a trend.': 'سجّل هذا التمرين في جلستين على الأقل لترى الاتجاه.',
   'How to do it': 'طريقة الأداء',
   'Watch video': 'شاهد الفيديو',
+  'Watch how to do it on YouTube': 'شاهد طريقة الأداء على يوتيوب',
+  'Main muscles': 'العضلات الأساسية',
+  'Helper muscles': 'العضلات المساعدة',
+  'Picture of {name}': 'صورة {name}',
+  'Pause': 'إيقاف مؤقت',
+  'Play': 'تشغيل',
   'Rest is over. Next set!': 'انتهت الراحة. المجموعة التالية!',
   'No workout in progress': 'لا يوجد تمرين قيد التنفيذ',
   'Start an empty workout or one of your routines.': 'ابدأ تمريناً فارغاً أو أحد روتيناتك.',

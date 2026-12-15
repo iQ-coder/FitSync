@@ -83,6 +83,8 @@ export function newExercise(ex, sets = null, extra = {}) {
     muscle_group: ex.muscle_group,
     muscles: ex.muscles, // known for exercises from the picker; others come with the previous sets
     equipment: ex.equipment,
+    instructions: ex.instructions || null,
+    video_url: ex.video_url || null, // the trainer's own video, when there is one
     tracking: ex.tracking || 'weight_reps',
     rest_seconds: ex.rest_seconds ?? 90,
     superset_group: ex.superset_group ?? null,

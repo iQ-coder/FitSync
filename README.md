@@ -31,7 +31,7 @@ FitSync is a fitness platform built as a junior project at Al-Sham Private Unive
   - Invoices that can be printed or downloaded.
 - **Plans and progress**
   - Training programs built from a library of 106 exercises.
-  - **Workout logger:** log each set (weight, reps, time or distance) next to last time's values, with a rest timer, warm-up/drop/failure sets, supersets, saved routines, personal records, a progress chart for each exercise and a body map of the muscles trained, live during the workout and for today, the last workout, 7 or 30 days. A workout in progress survives a refresh.
+  - **Workout logger:** log each set (weight, reps, time or distance) next to last time's values, with a rest timer, warm-up/drop/failure sets, supersets, saved routines, personal records, a progress chart for each exercise and a body map of the muscles trained, live during the workout and for today, the last workout, 7 or 30 days. Every built-in exercise has steps, a moving picture (two have no drawing yet) and a video link. A workout in progress survives a refresh.
   - Diet plans, a food diary with macros, and hydration tracking.
 - **Gyms**
   - Memberships, and a rotating QR check-in code (HMAC-signed, changes every 30 seconds).
@@ -149,3 +149,7 @@ Every demo account uses the password **`DemoPassword!123`**.
 - `foods.brand` was added for packaged products such as Hawa Al Sham and New Park.
 - `payment.membership_id` was added, so that gym membership fees go through the same payments and invoices as bookings.
 - The existing `progress_*` tables, which hold body measurements and goals, were kept alongside the new workout-logging tables.
+
+## Credits
+
+Exercise drawings: [Everkinetic](https://github.com/everkinetic/data) and [Workout Guide](https://github.com/bryllim/workout-guide) by Bryl Lim, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), changed for FitSync. Details: [frontend/public/exercises/LICENSE.md](frontend/public/exercises/LICENSE.md).
