@@ -41,7 +41,7 @@ export function ExercisePicture({ name }) {
 /** Picture, steps and video link for one exercise. */
 export function ExerciseHowTo({ ex }) {
   const { t, lang } = usePrefs()
-  const video = exerciseVideo({ en: ex.name, ar: t(ex.name) }, ex.video_url, lang)
+  const video = exerciseVideo(ex.name, ex.video_url)
   const [main = [], helpers = []] = ex.muscles || []
   const names = (list) => list.map((m) => t(label(m))).join(lang === 'ar' ? '، ' : ', ')
   return (
@@ -61,7 +61,7 @@ export function ExerciseHowTo({ ex }) {
           </p>
         )}
         <a className="btn btn-primary video-link" href={video.url} target="_blank" rel="noopener noreferrer">
-          ▶ {t(video.own ? 'Watch video' : 'Watch how to do it on YouTube')}
+          ▶ {t(video.search ? 'Search on YouTube' : 'Watch video')}
         </a>
       </div>
     </div>

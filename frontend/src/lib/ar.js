@@ -1070,7 +1070,7 @@ const ar = {
   'Log this exercise in at least two workouts to see a trend.': 'سجّل هذا التمرين في جلستين على الأقل لترى الاتجاه.',
   'How to do it': 'طريقة الأداء',
   'Watch video': 'شاهد الفيديو',
-  'Watch how to do it on YouTube': 'شاهد طريقة الأداء على يوتيوب',
+  'Search on YouTube': 'ابحث على يوتيوب',
   'Main muscles': 'العضلات الأساسية',
   'Helper muscles': 'العضلات المساعدة',
   'Picture of {name}': 'صورة {name}',
