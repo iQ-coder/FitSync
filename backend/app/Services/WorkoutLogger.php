@@ -9,6 +9,7 @@ use App\Models\TrainingPlanExercise;
 use App\Models\WorkoutExercise;
 use App\Models\WorkoutSession;
 use App\Models\WorkoutSet;
+use App\Support\Muscles;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -346,24 +347,28 @@ class WorkoutLogger
             }
         }
 
-        $muscles = WorkoutSet::query()
+        $trained = WorkoutSet::query()
             ->join('workout_exercises', 'workout_exercises.workout_exercise_id', '=', 'workout_sets.workout_exercise_id')
             ->join('workout_sessions', 'workout_sessions.session_id', '=', 'workout_exercises.session_id')
             ->join('exercises', 'exercises.exercise_id', '=', 'workout_exercises.exercise_id')
             ->where('workout_sessions.athlete_id', $athlete->athlete_id)
             ->where('workout_sets.set_type', '!=', 'warmup')
             ->whereDate('workout_sessions.session_date', '>=', CarbonImmutable::now($tz)->subDays(29)->toDateString())
-            ->groupBy('exercises.muscle_group')
-            ->select('exercises.muscle_group', DB::raw('COUNT(*) as sets'))
-            ->orderByDesc('sets')
+            ->groupBy('exercises.name', 'exercises.muscle_group')
+            ->select('exercises.name', 'exercises.muscle_group', DB::raw('COUNT(*) as sets'))
             ->get()
-            ->map(fn ($r) => ['muscle_group' => $r->muscle_group, 'sets' => (int) $r->sets]);
+            ->map(fn ($r) => ['name' => $r->name, 'group' => $r->muscle_group, 'sets' => (int) $r->sets]);
+
+        $groups = $trained->groupBy('group')
+            ->map(fn ($rows, $group) => ['muscle_group' => $group, 'sets' => $rows->sum('sets')])
+            ->sortByDesc('sets');
 
         return [
             'weeks' => $weeks->values(),
             'streak_weeks' => $streak,
             'total_workouts' => $athlete->workoutSessions()->where('status', 'completed')->count(),
-            'muscle_split_30d' => $muscles->values(),
+            'muscle_split_30d' => $groups->values(),
+            'muscles_30d' => Muscles::tally($trained),
         ];
     }
 }

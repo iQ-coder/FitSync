@@ -1,4 +1,6 @@
 
+import { usePrefs } from '../lib/prefs'
+
 const macros = [
   {
     name: 'Protein',
@@ -24,11 +26,12 @@ const macros = [
 ]
 
 function MacroProgress({ totals }) {
+  const { t, number } = usePrefs()
   return (
     <section className="macro-section">
       <div className="section-heading">
-        <h2>Macronutrients</h2>
-        <span>Daily targets</span>
+        <h2>{t('Macronutrients')}</h2>
+        <span>{t('Daily targets')}</span>
       </div>
 
       <div className="macro-grid">
@@ -43,13 +46,13 @@ function MacroProgress({ totals }) {
           return (
             <div className="macro-card" key={macro.name}>
               <div className="macro-top">
-                <h3>{macro.name}</h3>
-                <span>{Math.round(percentage)}%</span>
+                <h3>{t(macro.name)}</h3>
+                <span>{number(percentage)}%</span>
               </div>
 
               <div className="macro-amount">
-                <strong>{consumed}{macro.unit}</strong>
-                <span> / {macro.goal}{macro.unit}</span>
+                <strong>{number(consumed, 1)} {t(macro.unit)}</strong>
+                <span> / {number(macro.goal)} {t(macro.unit)}</span>
               </div>
 
               <div className="macro-track">

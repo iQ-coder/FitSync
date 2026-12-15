@@ -30,10 +30,10 @@ export function PlanView({ plan }) {
       {plan.description && <p>{plan.description}</p>}
 
       <div className="macro-chips">
-        <div className="macro-chip"><span>{t('Calories')}</span><strong>{number(plan.daily_calories_target)} kcal</strong></div>
-        {macros.protein_g != null && <div className="macro-chip"><span>{t('Protein')}</span><strong>{number(macros.protein_g)} g</strong></div>}
-        {macros.carbs_g != null && <div className="macro-chip"><span>{t('Carbs')}</span><strong>{number(macros.carbs_g)} g</strong></div>}
-        {macros.fat_g != null && <div className="macro-chip"><span>{t('Fat')}</span><strong>{number(macros.fat_g)} g</strong></div>}
+        <div className="macro-chip"><span>{t('Calories')}</span><strong>{number(plan.daily_calories_target)} {t('kcal')}</strong></div>
+        {macros.protein_g != null && <div className="macro-chip"><span>{t('Protein')}</span><strong>{number(macros.protein_g)} {t('g')}</strong></div>}
+        {macros.carbs_g != null && <div className="macro-chip"><span>{t('Carbs')}</span><strong>{number(macros.carbs_g)} {t('g')}</strong></div>}
+        {macros.fat_g != null && <div className="macro-chip"><span>{t('Fat')}</span><strong>{number(macros.fat_g)} {t('g')}</strong></div>}
       </div>
 
       <h4>{t('Meals')}</h4>
@@ -42,8 +42,8 @@ export function PlanView({ plan }) {
           <tr>
             <th>{t('Time')}</th>
             <th>{t('Meal')}</th>
-            <th className="end">kcal</th>
-            <th className="end">P / C / F</th>
+            <th className="end">{t('kcal')}</th>
+            <th className="end">{t('P / C / F')}</th>
           </tr>
         </thead>
         <tbody>

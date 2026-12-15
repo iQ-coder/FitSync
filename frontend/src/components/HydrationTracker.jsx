@@ -1,7 +1,9 @@
 
 import { useState, useEffect } from 'react'
+import { usePrefs } from '../lib/prefs'
 
 function HydrationTracker() {
+  const { t, number } = usePrefs()
   const [water, setWater] = useState(() => {
     try {
       const savedWater = localStorage.getItem('fitsync-water')
@@ -26,16 +28,16 @@ function HydrationTracker() {
     <section className="hydration-card">
       <div className="hydration-header">
         <div>
-          <h2>Hydration</h2>
-          <p>Keep your body hydrated throughout the day.</p>
+          <h2>{t('Hydration')}</h2>
+          <p>{t('Keep your body hydrated throughout the day.')}</p>
         </div>
 
         <span className="water-icon">💧</span>
       </div>
 
       <div className="water-total">
-        <strong>{water.toLocaleString()} ml</strong>
-        <span> / {goal.toLocaleString()} ml</span>
+        <strong>{number(water)} {t('ml')}</strong>
+        <span> / {number(goal)} {t('ml')}</span>
       </div>
 
       <div className="water-track">
@@ -46,16 +48,16 @@ function HydrationTracker() {
       </div>
 
       <p className="water-status">
-        {Math.round(percentage)}% of your daily goal
+        {t('{n}% of daily goal', { n: number(percentage) })}
       </p>
 
       <div className="water-actions">
         <button type="button" onClick={() => addWater(250)}>
-          +250 ml
+          +{number(250)} {t('ml')}
         </button>
 
         <button type="button" onClick={() => addWater(500)}>
-          +500 ml
+          +{number(500)} {t('ml')}
         </button>
 
         <button
@@ -63,7 +65,7 @@ function HydrationTracker() {
           className="water-reset"
           onClick={() => setWater(0)}
         >
-          Reset
+          {t('Reset')}
         </button>
       </div>
     </section>

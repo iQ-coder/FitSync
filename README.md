@@ -31,7 +31,7 @@ FitSync is a fitness platform built as a junior project at Al-Sham Private Unive
   - Invoices that can be printed or downloaded.
 - **Plans and progress**
   - Training programs built from a library of 106 exercises.
-  - **Workout logger:** log each set (weight, reps, time or distance) next to last time's values, with a rest timer, warm-up/drop/failure sets, supersets, saved routines, personal records and a progress chart for each exercise. A workout in progress survives a refresh.
+  - **Workout logger:** log each set (weight, reps, time or distance) next to last time's values, with a rest timer, warm-up/drop/failure sets, supersets, saved routines, personal records, a progress chart for each exercise and a body map of the muscles trained. A workout in progress survives a refresh.
   - Diet plans, a food diary with macros, and hydration tracking.
 - **Gyms**
   - Memberships, and a rotating QR check-in code (HMAC-signed, changes every 30 seconds).
@@ -109,7 +109,7 @@ VITE_API_URL=https://your-api.example.com/api
 
 ```bash
 cd backend
-php artisan test              # 82 feature tests, in-memory SQLite
+php artisan test              # 84 feature tests, in-memory SQLite
 ```
 
 ## Demo data
