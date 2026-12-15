@@ -1,0 +1,128 @@
+/** Number of frames in each exercise picture (public/exercises/<slug>.webp). See the LICENSE.md there for credits. */
+const FRAMES = {
+  'barbell-back-squat': 2,
+  'goblet-squat': 2,
+  'romanian-deadlift': 2,
+  'walking-lunge': 2,
+  'leg-press': 2,
+  'standing-calf-raise': 2,
+  'barbell-bench-press': 2,
+  'incline-dumbbell-press': 2,
+  'push-up': 2,
+  'cable-fly': 2,
+  'pull-up': 2,
+  'lat-pulldown': 2,
+  'bent-over-barbell-row': 2,
+  'seated-cable-row': 2,
+  'deadlift': 2,
+  'overhead-press': 2,
+  'dumbbell-lateral-raise': 2,
+  'face-pull': 2,
+  'barbell-curl': 2,
+  'hammer-curl': 2,
+  'triceps-rope-pushdown': 2,
+  'bench-dip': 2,
+  'plank': 1,
+  'hanging-knee-raise': 2,
+  'russian-twist': 2,
+  'dead-bug': 2,
+  'treadmill-run': 2,
+  'stationary-bike-intervals': 2,
+  'jump-rope': 2,
+  'burpee': 3,
+  'kettlebell-swing': 2,
+  'front-squat': 2,
+  'bulgarian-split-squat': 2,
+  'hip-thrust': 2,
+  'leg-extension': 2,
+  'lying-leg-curl': 2,
+  'seated-leg-curl': 2,
+  'hack-squat': 2,
+  'sumo-deadlift': 2,
+  'dumbbell-romanian-deadlift': 2,
+  'step-up': 2,
+  'hip-abduction': 2,
+  'hip-adduction': 2,
+  'seated-calf-raise': 2,
+  'bodyweight-squat': 2,
+  'glute-bridge': 2,
+  'wall-sit': 1,
+  'dumbbell-bench-press': 2,
+  'incline-barbell-bench-press': 2,
+  'decline-bench-press': 2,
+  'chest-press-machine': 2,
+  'pec-deck': 2,
+  'dumbbell-fly': 2,
+  'chest-dip': 2,
+  'incline-push-up': 2,
+  'chin-up': 2,
+  'one-arm-dumbbell-row': 2,
+  't-bar-row': 2,
+  'machine-row': 2,
+  'straight-arm-pulldown': 2,
+  'close-grip-lat-pulldown': 2,
+  'back-extension': 2,
+  'rack-pull': 2,
+  'barbell-shrug': 2,
+  'inverted-row': 2,
+  'seated-dumbbell-shoulder-press': 2,
+  'arnold-press': 2,
+  'machine-shoulder-press': 2,
+  'cable-lateral-raise': 2,
+  'rear-delt-fly': 2,
+  'reverse-pec-deck': 2,
+  'front-raise': 2,
+  'upright-row': 2,
+  'pike-push-up': 2,
+  'dumbbell-curl': 2,
+  'ez-bar-curl': 2,
+  'preacher-curl': 2,
+  'incline-dumbbell-curl': 2,
+  'cable-curl': 2,
+  'concentration-curl': 2,
+  'skull-crusher': 2,
+  'overhead-triceps-extension': 2,
+  'close-grip-bench-press': 2,
+  'triceps-bar-pushdown': 2,
+  'triceps-dip': 2,
+  'crunch': 2,
+  'cable-crunch': 1,
+  'hanging-leg-raise': 2,
+  'ab-wheel-rollout': 1,
+  'side-plank': 1,
+  'mountain-climber': 2,
+  'leg-raise': 2,
+  'bicycle-crunch': 2,
+  'outdoor-run': 2,
+  'walking': 2,
+  'cycling': 2,
+  'rowing-machine': 2,
+  'elliptical': 2,
+  'stair-climber': 2,
+  'clean-and-press': 3,
+  'thruster': 3,
+  'farmer-s-walk': 2,
+  'kettlebell-goblet-squat': 2,
+  'battle-ropes': 2,
+}
+
+const slug = (name) =>
+  String(name || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+
+/** { strip, thumb, frames } for an exercise name, or null when there is no picture. */
+export function exercisePicture(name) {
+  const key = slug(name)
+  if (!Object.hasOwn(FRAMES, key)) return null
+  const base = `${import.meta.env.BASE_URL}exercises/${key}`
+  return { strip: `${base}.webp`, thumb: `${base}-thumb.webp`, frames: FRAMES[key] }
+}
+
+/** The trainer's own video when there is one, otherwise a YouTube search for the exercise. */
+export function exerciseVideo(name, videoUrl, lang) {
+  if (/^https?:\/\//i.test(videoUrl || '')) return { url: videoUrl, own: true }
+  const words = lang === 'ar' ? `طريقة أداء تمرين ${name.ar} ${name.en}` : `how to do ${name.en} proper form`
+  return { url: `https://www.youtube.com/results?search_query=${encodeURIComponent(words)}`, own: false }
+}

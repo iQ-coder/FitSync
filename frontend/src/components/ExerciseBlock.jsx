@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { usePrefs } from '../lib/prefs'
 import { Link } from '../lib/router'
 import { REST_OPTIONS, clock, newSet, num, parseClock, setBadges, setLabel } from '../lib/workout'
+import { ExerciseGuideButton } from './ExerciseGuide'
 import { label } from './ExercisePicker'
 
 /** Column headings per tracking type. */
@@ -83,9 +84,7 @@ export default function ExerciseBlock({
   return (
     <section className={`card exercise-block ${supersetLabel ? 'in-superset' : ''}`}>
       <header className="exercise-head">
-        <span className="exercise-avatar" aria-hidden="true">
-          {ex.name.charAt(0)}
-        </span>
+        <ExerciseGuideButton ex={ex} />
         <div className="grow">
           <div className="row gap-sm wrap">
             {ex.exercise_id ? (

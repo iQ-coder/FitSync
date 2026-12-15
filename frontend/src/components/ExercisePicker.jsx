@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useApi } from '../lib/hooks'
 import { usePrefs } from '../lib/prefs'
+import { ExerciseGuideModal, ExerciseThumb } from './ExerciseGuide'
 import { Button, ErrorBox, Input, Loader, Modal, Select } from './ui'
 
 const GROUPS = ['chest', 'back', 'legs', 'shoulders', 'arms', 'core', 'cardio', 'full_body']
@@ -18,6 +19,7 @@ export default function ExercisePicker({ open, onClose, onPick, single = false }
   const [group, setGroup] = useState('')
   const [equipment, setEquipment] = useState('')
   const [picked, setPicked] = useState([])
+  const [guide, setGuide] = useState(null)
 
   const all = data?.data || []
   const equipmentList = [...new Set(all.map((e) => e.equipment).filter(Boolean))].sort()
@@ -31,6 +33,11 @@ export default function ExercisePicker({ open, onClose, onPick, single = false }
   )
 
   const close = () => {
+    // Escape closes only the window on top.
+    if (guide) {
+      setGuide(null)
+      return
+    }
     setPicked([])
     setQ('')
     onClose()
@@ -46,6 +53,7 @@ export default function ExercisePicker({ open, onClose, onPick, single = false }
   }
 
   return (
+    <>
     <Modal
       open={open}
       wide
@@ -91,11 +99,9 @@ export default function ExercisePicker({ open, onClose, onPick, single = false }
             {list.map((ex) => {
               const on = picked.some((x) => x.exercise_id === ex.exercise_id)
               return (
-                <li key={ex.exercise_id}>
+                <li key={ex.exercise_id} className="exercise-pick-row">
                   <button type="button" className={`exercise-pick ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => toggle(ex)}>
-                    <span className="exercise-avatar" aria-hidden="true">
-                      {ex.name.charAt(0)}
-                    </span>
+                    <ExerciseThumb name={ex.name} />
                     <span className="grow">
                       <strong>{t(ex.name)}</strong>
                       <span className="muted small">
@@ -105,6 +111,9 @@ export default function ExercisePicker({ open, onClose, onPick, single = false }
                     </span>
                     {!single && <span className="pick-check">{on ? '✓' : '+'}</span>}
                   </button>
+                  <button type="button" className="icon-btn" onClick={() => setGuide(ex)} title={t('How to do it')} aria-label={`${t('How to do it')}: ${t(ex.name)}`}>
+                    ?
+                  </button>
                 </li>
               )
             })}
@@ -113,5 +122,7 @@ export default function ExercisePicker({ open, onClose, onPick, single = false }
         )}
       </div>
     </Modal>
+    {open && <ExerciseGuideModal ex={guide} onClose={() => setGuide(null)} />}
+    </>
   )
 }

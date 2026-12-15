@@ -8,6 +8,7 @@ import BarChart from '../components/BarChart'
 import BodyMap from '../components/BodyMap'
 import LineChart from '../components/LineChart'
 import ExerciseBlock from '../components/ExerciseBlock'
+import { ExerciseGuideButton, ExerciseHowTo } from '../components/ExerciseGuide'
 import ExercisePicker, { label } from '../components/ExercisePicker'
 import { Button, Card, DAYS, Empty, ErrorBox, Field, Input, Loader, Modal, Page, Select, Stat, Textarea } from '../components/ui'
 import { exerciseListActions, supersetLetters } from './LiveWorkout'
@@ -157,9 +158,12 @@ export default function Workouts() {
                   <ul className="plain-list">
                     {todayItems.map((e) => (
                       <li key={e.plan_exercise_id} className="row between gap-sm">
-                        <span>
-                          {e.log?.is_completed ? '✅ ' : ''}
-                          {t(e.name)}
+                        <span className="row gap-sm">
+                          <ExerciseGuideButton ex={e} />
+                          <span>
+                            {e.log?.is_completed ? '✅ ' : ''}
+                            {t(e.name)}
+                          </span>
                         </span>
                         <span className="muted small">
                           {e.sets} × {e.reps}
@@ -527,7 +531,8 @@ export function WorkoutDetail({ id }) {
             return (
               <Card key={e.workout_exercise_id}>
                 <div className="row between gap-sm wrap">
-                  <div>
+                  <div className="row gap-sm">
+                    <ExerciseGuideButton ex={{ exercise_id: e.exercise_id, name: e.name }} />
                     {e.exercise_id ? (
                       <Link to={`/exercises/${e.exercise_id}`} className="exercise-name">
                         {t(e.name)}
@@ -801,6 +806,9 @@ export function ExerciseHistory({ id }) {
       {loading && !h && <Loader />}
       {h && (
         <div className="stack-lg">
+          <Card title={t('How to do it')}>
+            <ExerciseHowTo ex={h.exercise} />
+          </Card>
           {!r ? (
             <Empty icon="📈" title={t('No history yet')} text={t('Log this exercise in a workout to see your records and progress.')} />
           ) : (
@@ -871,16 +879,6 @@ export function ExerciseHistory({ id }) {
             </Card>
           )}
 
-          {h.exercise.instructions && (
-            <Card title={t('How to do it')}>
-              <p className="m0">{t(h.exercise.instructions)}</p>
-              {h.exercise.video_url && (
-                <a href={h.exercise.video_url} target="_blank" rel="noopener noreferrer">
-                  ▶ {t('Watch video')}
-                </a>
-              )}
-            </Card>
-          )}
         </div>
       )}
     </Page>

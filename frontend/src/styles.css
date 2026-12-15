@@ -3047,3 +3047,127 @@ textarea.input {
     height: 46px;
   }
 }
+
+/* ---------------------------------------------------------------- exercise pictures */
+
+/* White line drawings, so the background stays dark in both themes. */
+.exercise-avatar.has-pic {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: #17181d;
+  overflow: hidden;
+}
+
+.exercise-avatar img {
+  display: block;
+}
+
+.guide-btn {
+  position: relative;
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.guide-mark {
+  position: absolute;
+  inset-block-end: -4px;
+  inset-inline-end: -4px;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.exercise-pick-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.exercise-pick-row .exercise-pick {
+  flex: 1;
+  min-width: 0;
+}
+
+.exercise-howto {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px;
+}
+
+.exercise-howto > .stack {
+  flex: 1 1 240px;
+}
+
+.exercise-pic {
+  position: relative;
+  flex: 0 1 280px;
+  width: 280px;
+  max-width: 100%;
+  margin-inline: auto;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: #17181d no-repeat 0 0 / calc(var(--frames) * 100%) 100%;
+}
+
+.exercise-pic.moving {
+  cursor: pointer;
+  animation: exercise-frames 2.4s steps(2, jump-none) infinite;
+}
+
+.exercise-pic.frames-3 {
+  animation-duration: 3.3s;
+  animation-timing-function: steps(3, jump-none);
+}
+
+.exercise-pic.paused {
+  animation-play-state: paused;
+}
+
+.pic-state {
+  position: absolute;
+  inset-block-end: 10px;
+  inset-inline-end: 12px;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 12px;
+}
+
+@keyframes exercise-frames {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 100% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .exercise-pic.moving {
+    animation: none;
+    aspect-ratio: var(--frames);
+    background-size: 100% 100%;
+    cursor: default;
+  }
+
+  .pic-state {
+    display: none;
+  }
+}
+
+/* Arabic column names are longer. */
+[dir="rtl"] .set-head {
+  font-size: 10px;
+  letter-spacing: 0;
+}
