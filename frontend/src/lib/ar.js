@@ -1415,7 +1415,7 @@ const ar = {
   'Greek yogurt (plain, nonfat)': 'لبن يوناني (سادة، خالي الدسم)',
   'Almonds': 'لوز',
   'Hummus': 'حمّص بطحينة',
-  'Last': 'الأخير',
+  'Last workout': 'آخر تمرين',
   'Period': 'الفترة',
   'Working sets, today': 'المجموعات الأساسية، اليوم',
   'Working sets, last 7 days': 'المجموعات الأساسية، آخر 7 أيام',
