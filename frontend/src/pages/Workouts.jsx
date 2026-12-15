@@ -306,7 +306,7 @@ export default function Workouts() {
 
 const PERIODS = [
   ['today', 'Today'],
-  ['last', 'Last'],
+  ['last', 'Last workout'],
   ['week', '7 days'],
   ['month', '30 days'],
 ]
