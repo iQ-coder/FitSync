@@ -36,8 +36,8 @@ export default function BarChart({ data, height = 160, max, format = (v) => v, a
       </svg>
       <div className="chart-labels">
         {data.map((d, i) => (
-          <span key={i} style={{ width: `${100 / n}%` }}>
-            {i % nth === 0 || i === n - 1 ? d.label : ''}
+          <span key={i} style={{ width: `${100 / n}%`, justifyContent: i === n - 1 ? 'flex-end' : i === 0 ? 'flex-start' : undefined }}>
+            {(n - 1 - i) % nth === 0 ? d.label : ''}
           </span>
         ))}
       </div>

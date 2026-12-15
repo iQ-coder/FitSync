@@ -67,6 +67,11 @@ class Athlete extends Model
         return $this->hasMany(TrainingLog::class, 'athlete_id', 'athlete_id');
     }
 
+    public function routines(): HasMany
+    {
+        return $this->hasMany(Routine::class, 'athlete_id', 'athlete_id');
+    }
+
     public function workoutSessions(): HasMany
     {
         return $this->hasMany(WorkoutSession::class, 'athlete_id', 'athlete_id');

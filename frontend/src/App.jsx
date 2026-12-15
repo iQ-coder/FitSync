@@ -9,7 +9,8 @@ import { Login, Register } from './pages/Auth'
 import Dashboard from './pages/Dashboard'
 import Discover, { GymDetail, ProviderDetail } from './pages/Discover'
 import Bookings from './pages/Bookings'
-import Workouts from './pages/Workouts'
+import Workouts, { ExerciseHistory, RoutineEditor, WorkoutDetail } from './pages/Workouts'
+import LiveWorkout from './pages/LiveWorkout'
 import Nutrition from './pages/Nutrition'
 import Progress from './pages/progress'
 import Memberships from './pages/Memberships'
@@ -45,6 +46,11 @@ const ROUTES = [
   ['/settings', () => <Settings />, ALL],
 
   ['/workouts', () => <Workouts />, ['athlete']],
+  ['/workouts/live', () => <LiveWorkout />, ['athlete']],
+  ['/workouts/:id', (p) => <WorkoutDetail id={p.id} />, ['athlete']],
+  ['/routines/new', () => <RoutineEditor />, ['athlete']],
+  ['/routines/:id', (p) => <RoutineEditor id={p.id} />, ['athlete']],
+  ['/exercises/:id', (p) => <ExerciseHistory id={p.id} />, ['athlete']],
   ['/nutrition', () => <Nutrition />, ['athlete']],
   ['/progress', () => <Progress />, ['athlete']],
   ['/memberships', () => <Memberships />, ['athlete']],

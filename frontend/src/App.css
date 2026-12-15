@@ -439,7 +439,7 @@
 /* DASHBOARD CONSISTENCY */
 
 .main-content {
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .nutrition-summary,

@@ -1,233 +1,180 @@
 import { useState } from 'react'
 import api, { errorMessage } from '../services/api'
-import { useApi } from '../lib/hooks'
+import { useApi, useInterval } from '../lib/hooks'
 import { useNotify } from '../lib/notify'
-import { shiftISO, todayISO, usePrefs } from '../lib/prefs'
-import { Link } from '../lib/router'
+import { usePrefs } from '../lib/prefs'
+import { Link, navigate } from '../lib/router'
 import BarChart from '../components/BarChart'
-import { Badge, Button, Card, DAYS, Empty, ErrorBox, Field, Input, Loader, Modal, Page, Select, StatusBadge, Textarea } from '../components/ui'
+import LineChart from '../components/LineChart'
+import ExerciseBlock from '../components/ExerciseBlock'
+import ExercisePicker, { label } from '../components/ExercisePicker'
+import { Button, Card, DAYS, Empty, ErrorBox, Field, Input, Loader, Modal, Page, Progress, Select, Stat, Textarea } from '../components/ui'
+import { exerciseListActions, supersetLetters } from './LiveWorkout'
+import {
+  clearLiveWorkout,
+  clock,
+  defaultTitle,
+  durationLabel,
+  newExercise,
+  num,
+  setBadges,
+  setLabel,
+  startLiveWorkout,
+  useLiveWorkout,
+} from '../lib/workout'
 
-function ExerciseRow({ ex, date, onSaved }) {
-  const { t } = usePrefs()
-  const { toast } = useNotify()
-  const [weight, setWeight] = useState(ex.log?.actual_weight ?? '')
-  const [busy, setBusy] = useState(false)
-  const done = Boolean(ex.log?.is_completed)
+// ------------------------------------------------------------------ helpers
 
-  const save = async (isCompleted) => {
-    setBusy(true)
-    try {
-      await api.post('/training-logs', {
-        plan_exercise_id: ex.plan_exercise_id,
-        completed_date: date,
-        is_completed: isCompleted,
-        actual_weight: weight === '' ? null : Number(weight),
-      })
-      onSaved()
-    } catch (e) {
-      toast(t(errorMessage(e)), 'error')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <div className={`exercise ${done ? 'done' : ''}`}>
-      <button type="button" className={`check ${done ? 'on' : ''}`} onClick={() => save(!done)} disabled={busy} aria-label={t('Mark as done')}>
-        {done ? '✓' : ''}
-      </button>
-      <div className="grow">
-        <div className="row gap-sm wrap">
-          <strong>{ex.name}</strong>
-          {ex.muscle_group && <Badge>{t(ex.muscle_group)}</Badge>}
-        </div>
-        <div className="muted small">
-          {t('{sets} sets × {reps} reps', { sets: ex.sets, reps: ex.reps })}
-          {ex.rest_seconds ? ` · ${t('rest {s}s', { s: ex.rest_seconds })}` : ''}
-          {ex.target_weight ? ` · ${t('target {w} kg', { w: ex.target_weight })}` : ''}
-        </div>
-        {ex.notes && <div className="small">📝 {ex.notes}</div>}
-        {ex.instructions && <details className="small"><summary>{t('How to')}</summary>{ex.instructions}</details>}
-      </div>
-      <div className="exercise-side">
-        <Input
-          type="number"
-          min="0"
-          step="0.5"
-          value={weight}
-          onChange={(e) => setWeight(e.target.value)}
-          onBlur={() => done && String(weight) !== String(ex.log?.actual_weight ?? '') && save(true)}
-          placeholder={t('kg used')}
-          className="input input-sm"
-        />
-        {ex.video_url && (
-          <a href={ex.video_url} target="_blank" rel="noreferrer" className="link-btn small">
-            ▶ {t('Video')}
-          </a>
-        )}
-      </div>
-    </div>
-  )
+/** Exercises from a saved workout or routine, ready to log again. Routine notes are kept; old workout notes are not. */
+function fromSaved(exercises, keepNotes = false) {
+  return exercises
+    .filter((e) => e.exercise_id)
+    .map((e) =>
+      newExercise(
+        e,
+        e.sets.map((s) => ({ set_type: s.set_type, weight_kg: s.weight_kg, reps: s.reps, duration_seconds: s.duration_seconds, distance_km: s.distance_km })),
+        { rest_seconds: e.rest_seconds ?? 90, superset_group: e.superset_group ?? null, notes: keepNotes ? e.notes || '' : '' },
+      ),
+    )
 }
 
-function LogSessionModal({ open, onClose, plans, onSaved }) {
-  const { t } = usePrefs()
-  const { toast } = useNotify()
-  const [form, setForm] = useState({ training_plan_id: '', session_date: todayISO(), duration_minutes: 45, status: 'completed', notes: '' })
-  const [busy, setBusy] = useState(false)
+/** Today's exercises from the trainer's plan. Old plans stored time as "reps". */
+function fromPlan(items) {
+  return items.map((pe) => {
+    const tracking = pe.tracking || 'weight_reps'
+    const set =
+      tracking === 'duration'
+        ? { duration_seconds: pe.reps }
+        : tracking === 'distance_time'
+          ? { duration_seconds: pe.reps * 60 }
+          : { reps: pe.reps, weight_kg: pe.target_weight ?? '' }
+    return newExercise(pe, Array.from({ length: Math.max(1, pe.sets) }, () => set), {
+      plan_exercise_id: pe.plan_exercise_id,
+      rest_seconds: pe.rest_seconds ?? 90,
+      notes: pe.notes || '',
+    })
+  })
+}
 
-  const submit = async () => {
-    setBusy(true)
-    try {
-      await api.post('/workout-sessions', { ...form, training_plan_id: form.training_plan_id || null, duration_minutes: Number(form.duration_minutes) })
-      toast(t('Workout logged.'))
-      onSaved()
-      onClose()
-    } catch (e) {
-      toast(t(errorMessage(e)), 'error')
-    } finally {
-      setBusy(false)
+/** Starts a workout, asking first if another one is still in progress. */
+function useStarter() {
+  const live = useLiveWorkout()
+  const [pending, setPending] = useState(null)
+
+  const start = (spec) => {
+    if (live) {
+      setPending(spec)
+      return
     }
+    startLiveWorkout(spec)
+    navigate('/workouts/live')
   }
 
-  return (
-    <Modal open={open} title={t('Log a workout')} onClose={onClose} footer={<Button onClick={submit} busy={busy}>{t('Save')}</Button>}>
-      <div className="stack">
-        <Field label={t('Plan (optional)')}>
-          <Select value={form.training_plan_id} onChange={(e) => setForm({ ...form, training_plan_id: e.target.value })}>
-            <option value="">{t('Free workout')}</option>
-            {plans.map((p) => (
-              <option key={p.training_plan_id} value={p.training_plan_id}>
-                {p.title}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <div className="grid grid-2">
-          <Field label={t('Date')}>
-            <Input type="date" max={todayISO()} value={form.session_date} onChange={(e) => setForm({ ...form, session_date: e.target.value })} />
-          </Field>
-          <Field label={t('Duration (minutes)')}>
-            <Input type="number" min="1" max="600" value={form.duration_minutes} onChange={(e) => setForm({ ...form, duration_minutes: e.target.value })} />
-          </Field>
-        </div>
-        <Field label={t('Status')}>
-          <Select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
-            <option value="completed">{t('Completed')}</option>
-            <option value="skipped">{t('Skipped')}</option>
-          </Select>
-        </Field>
-        <Field label={t('Notes')}>
-          <Textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
-        </Field>
-      </div>
+  const dialog = (t) => (
+    <Modal
+      open={Boolean(pending)}
+      title={t('You have a workout in progress')}
+      onClose={() => setPending(null)}
+      footer={
+        <>
+          <Button variant="ghost" onClick={() => navigate('/workouts/live')}>
+            {t('Resume it')}
+          </Button>
+          <Button
+            variant="danger"
+            onClick={() => {
+              clearLiveWorkout()
+              startLiveWorkout(pending)
+              setPending(null)
+              navigate('/workouts/live')
+            }}
+          >
+            {t('Discard it and start new')}
+          </Button>
+        </>
+      }
+    >
+      <p>{t('Finish or discard it before starting another workout.')}</p>
     </Modal>
   )
+
+  return { live, start, dialog }
 }
 
+function WorkoutStats({ label: text, value }) {
+  return (
+    <span className="workout-stat">
+      <small>{text}</small>
+      <strong>{value}</strong>
+    </span>
+  )
+}
+
+// ------------------------------------------------------------------ home
+
 export default function Workouts() {
-  const { t, date: fmtDate, shortDate, weekday } = usePrefs()
+  const { t, number, shortDate, date: fmtDate } = usePrefs()
+  const { start, live, dialog } = useStarter()
+  const stats = useApi('/workouts/stats')
+  const routines = useApi('/routines')
   const plans = useApi('/training-plans')
-  const sessions = useApi('/workout-sessions')
-  const [planId, setPlanId] = useState(null)
-  const [date, setDate] = useState(todayISO())
-  const [logOpen, setLogOpen] = useState(false)
+  const [page, setPage] = useState(1)
+  const history = useApi('/workouts', { page })
 
-  const list = plans.data?.data || []
-  const plan = list.find((p) => p.training_plan_id === planId) || list.find((p) => p.status === 'active') || list[0]
-  const day = useApi(plan ? `/training-plans/${plan.training_plan_id}/day` : null, { date })
+  const planList = plans.data?.data || []
+  const plan = planList.find((p) => p.status === 'active') || null
+  const today = useApi(plan ? `/training-plans/${plan.training_plan_id}/day` : null)
+  const todayItems = today.data?.data || []
 
-  const exercises = day.data?.data || []
-  const doneCount = exercises.filter((e) => e.log?.is_completed).length
+  const s = stats.data?.data
+  const thisWeek = s?.weeks?.[s.weeks.length - 1]
+  const maxMuscle = Math.max(1, ...(s?.muscle_split_30d || []).map((m) => m.sets))
 
   return (
-    <Page
-      eyebrow={t('YOUR TRAINING')}
-      title={t('Workouts')}
-      subtitle={t('Follow the program your trainer built and tick off each exercise.')}
-      actions={<Button variant="ghost" onClick={() => setLogOpen(true)}>+ {t('Log a workout')}</Button>}
-    >
-      <ErrorBox message={plans.error} onRetry={plans.reload} />
-      {plans.loading && !plans.data && <Loader />}
+    <Page eyebrow={t('YOUR TRAINING')} title={t('Workouts')} subtitle={t('Log every set, beat last time, and watch your strength grow.')}>
+      {live && <LiveBanner workout={live} />}
 
-      {plans.data && list.length === 0 && (
-        <Empty
-          icon="🏋"
-          title={t('No training plan yet')}
-          text={t('Book a trainer; they will build a personal program for you.')}
-          action={<Link to="/discover?type=trainers"><Button>{t('Find a trainer')}</Button></Link>}
-        />
-      )}
-
-      {plan && (
+      <div className="grid grid-2-1">
         <div className="stack-lg">
-          <Card>
-            <div className="row between wrap gap">
-              <div>
-                <div className="row gap-sm wrap">
-                  <h3 className="m0">{plan.title}</h3>
-                  <StatusBadge status={plan.status} />
-                  <Badge tone="blue">{t(plan.difficulty.charAt(0).toUpperCase() + plan.difficulty.slice(1))}</Badge>
-                </div>
-                <p className="muted small m0">
-                  {t('By {name}', { name: plan.trainer_name })} · {fmtDate(plan.start_date)} → {fmtDate(plan.end_date)} · {t('7-day adherence')}:{' '}
-                  <strong>{plan.adherence_7d ?? '—'}%</strong>
-                </p>
-                {plan.description && <p className="small">{plan.description}</p>}
-              </div>
-              {list.length > 1 && (
-                <Select value={plan.training_plan_id} onChange={(e) => setPlanId(Number(e.target.value))} className="input w-auto">
-                  {list.map((p) => (
-                    <option key={p.training_plan_id} value={p.training_plan_id}>
-                      {p.title}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </div>
+          <Card title={t('Quick start')}>
+            <Button className="btn-block" onClick={() => start({ title: defaultTitle(t) })}>
+              + {t('Start empty workout')}
+            </Button>
           </Card>
 
-          <div className="grid grid-2-1">
+          {plan && (
             <Card
-              title={`${weekday(date)} · ${fmtDate(date)}`}
-              subtitle={exercises.length ? t('{done} of {total} done', { done: doneCount, total: exercises.length }) : null}
-              action={
-                <div className="date-nav">
-                  <button type="button" onClick={() => setDate(shiftISO(date, -1))}>‹</button>
-                  <button type="button" onClick={() => setDate(todayISO())}>{t('Today')}</button>
-                  <button type="button" onClick={() => setDate(shiftISO(date, 1))} disabled={date >= todayISO()}>›</button>
-                </div>
-              }
+              title={t("Today's plan from your trainer")}
+              subtitle={`${plan.title} · ${t('By {name}', { name: plan.trainer_name })} · ${t('7-day adherence')}: ${plan.adherence_7d ?? '—'}%`}
             >
-              <ErrorBox message={day.error} onRetry={day.reload} />
-              {day.loading && !day.data ? (
+              <ErrorBox message={today.error} onRetry={today.reload} />
+              {today.loading && !today.data ? (
                 <Loader />
-              ) : !day.data?.in_plan ? (
-                <Empty icon="📅" title={t('Outside the plan dates')} />
-              ) : exercises.length === 0 ? (
-                <Empty icon="☕" title={t('Rest day')} text={t('No exercises scheduled for this day.')} />
+              ) : !today.data?.in_plan || todayItems.length === 0 ? (
+                <p className="muted m0">{t('Rest day: no exercises scheduled for today.')}</p>
               ) : (
-                <div className="list">
-                  {exercises.map((ex) => (
-                    <ExerciseRow key={`${ex.plan_exercise_id}-${date}`} ex={ex} date={date} onSaved={() => { day.reload(); plans.reload() }} />
-                  ))}
-                </div>
+                <>
+                  <ul className="plain-list">
+                    {todayItems.map((e) => (
+                      <li key={e.plan_exercise_id} className="row between gap-sm">
+                        <span>
+                          {e.log?.is_completed ? '✅ ' : ''}
+                          {t(e.name)}
+                        </span>
+                        <span className="muted small">
+                          {e.sets} × {e.reps}
+                          {e.target_weight ? ` · ${number(e.target_weight, 2)} ${t('kg')}` : ''}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  <Button onClick={() => start({ title: plan.title, training_plan_id: plan.training_plan_id, exercises: fromPlan(todayItems) })}>
+                    ▶ {t("Start today's workout")}
+                  </Button>
+                </>
               )}
-            </Card>
-
-            <div className="stack-lg">
-              <Card title={t('Last 14 days')} subtitle={t('Completed exercises per day')}>
-                <BarChart
-                  data={(day.data?.daily_completion || []).map((d) => ({
-                    label: shortDate(d.date),
-                    value: d.completed,
-                    tooltip: `${fmtDate(d.date)} · ${t('{done} of {total} done', { done: d.completed, total: d.scheduled })}`,
-                  }))}
-                  ariaLabel={t('Completed exercises per day')}
-                  everyNthLabel={4}
-                />
-              </Card>
-              <Card title={t('Weekly schedule')}>
+              <details>
+                <summary className="muted small">{t('Weekly schedule')}</summary>
                 <table className="table">
                   <tbody>
                     {DAYS.map((d, i) => {
@@ -241,40 +188,665 @@ export default function Workouts() {
                     })}
                   </tbody>
                 </table>
-              </Card>
-            </div>
+              </details>
+            </Card>
+          )}
+
+          <Card
+            title={t('Routines')}
+            subtitle={t('Saved workouts you can start in one tap.')}
+            action={
+              <Link to="/routines/new" className="btn btn-ghost btn-sm">
+                + {t('New routine')}
+              </Link>
+            }
+          >
+            <ErrorBox message={routines.error} onRetry={routines.reload} />
+            {routines.loading && !routines.data ? (
+              <Loader />
+            ) : (routines.data?.data || []).length === 0 ? (
+              <p className="muted m0">{t('No routines yet. Create one, or save a finished workout as a routine.')}</p>
+            ) : (
+              <div className="routine-grid">
+                {routines.data.data.map((r) => (
+                  <div key={r.routine_id} className="routine-card">
+                    <div className="row between gap-sm">
+                      <strong>{r.title}</strong>
+                      <Link to={`/routines/${r.routine_id}`} className="muted small" aria-label={t('Edit {name}', { name: r.title })}>
+                        ✎ {t('Edit')}
+                      </Link>
+                    </div>
+                    <p className="muted small m0">{r.exercises.map((e) => t(e.name)).join(', ')}</p>
+                    <Button size="sm" onClick={() => start({ title: r.title, routine_id: r.routine_id, exercises: fromSaved(r.exercises, true) })}>
+                      ▶ {t('Start routine')}
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+
+          <Card title={t('History')}>
+            <ErrorBox message={history.error} onRetry={history.reload} />
+            {history.loading && !history.data ? (
+              <Loader />
+            ) : (history.data?.data || []).length === 0 ? (
+              <Empty icon="🏋" title={t('No workouts logged yet.')} text={t('Your finished workouts will appear here.')} />
+            ) : (
+              <div className="stack">
+                {history.data.data.map((w) => (
+                  <Link key={w.session_id} to={`/workouts/${w.session_id}`} className="history-card">
+                    <div className="row between gap-sm wrap">
+                      <strong>{w.title || w.plan_title || t('Workout')}</strong>
+                      <span className="muted small">{fmtDate(w.session_date)}</span>
+                    </div>
+                    <div className="row gap wrap">
+                      <WorkoutStats label={t('Duration')} value={durationLabel(w.duration_seconds, t)} />
+                      <WorkoutStats label={t('Volume')} value={`${number(w.volume_kg)} ${t('kg')}`} />
+                      <WorkoutStats label={t('Sets')} value={w.sets_count} />
+                      {w.records_count > 0 && <WorkoutStats label={t('Records')} value={`🏆 ${w.records_count}`} />}
+                    </div>
+                    {w.exercises.length > 0 && (
+                      <ul className="plain-list small">
+                        {w.exercises.slice(0, 4).map((e, i) => (
+                          <li key={i}>
+                            <span className="muted">{e.sets_count} ×</span> {t(e.name)}
+                          </li>
+                        ))}
+                        {w.exercises.length > 4 && <li className="muted">{t('+{n} more', { n: w.exercises.length - 4 })}</li>}
+                      </ul>
+                    )}
+                  </Link>
+                ))}
+                {history.data.meta?.last_page > 1 && (
+                  <div className="row between">
+                    <Button variant="ghost" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+                      ‹ {t('Newer')}
+                    </Button>
+                    <span className="muted small">
+                      {page} / {history.data.meta.last_page}
+                    </span>
+                    <Button variant="ghost" size="sm" disabled={page >= history.data.meta.last_page} onClick={() => setPage(page + 1)}>
+                      {t('Older')} ›
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+          </Card>
+        </div>
+
+        <div className="stack-lg">
+          <div className="grid grid-2">
+            <Stat label={t('This week')} value={thisWeek?.workouts ?? 0} hint={t('workouts')} />
+            <Stat label={t('Streak')} value={s?.streak_weeks ?? 0} hint={t('weeks in a row')} />
           </div>
+          <Card title={t('Workouts per week')} subtitle={t('Last 12 weeks')}>
+            {s ? (
+              <BarChart
+                data={s.weeks.map((w) => ({
+                  label: shortDate(w.week_start),
+                  value: w.workouts,
+                  tooltip: `${t('Week of {date}', { date: fmtDate(w.week_start) })} · ${t('{n} workouts', { n: w.workouts })} · ${number(w.volume_kg)} ${t('kg')}`,
+                }))}
+                ariaLabel={t('Workouts per week')}
+                everyNthLabel={5}
+              />
+            ) : (
+              <Loader />
+            )}
+          </Card>
+          <Card title={t('Muscles trained')} subtitle={t('Working sets, last 30 days')}>
+            {(s?.muscle_split_30d || []).length === 0 ? (
+              <p className="muted m0">{t('Log a workout to see which muscles you train most.')}</p>
+            ) : (
+              <div className="stack-sm">
+                {s.muscle_split_30d.map((m) => (
+                  <div key={m.muscle_group}>
+                    <div className="row between small">
+                      <span>{t(label(m.muscle_group))}</span>
+                      <span className="muted">{t('{n} sets', { n: m.sets })}</span>
+                    </div>
+                    <Progress value={m.sets} max={maxMuscle} />
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        </div>
+      </div>
+      {dialog(t)}
+    </Page>
+  )
+}
+
+/** "Workout in progress" strip, also used in the app layout. */
+export function LiveBanner({ workout, compact = false }) {
+  const { t } = usePrefs()
+  const [now, setNow] = useState(() => Date.now())
+  useInterval(() => setNow(Date.now()), 1000)
+  const elapsed = (now - new Date(workout.started_at).getTime()) / 1000
+
+  return (
+    <Link to="/workouts/live" className={`live-banner ${compact ? 'compact' : ''}`}>
+      <span className="live-dot" aria-hidden="true" />
+      <span className="grow">
+        <strong>{t('Workout in progress')}</strong>
+        {!compact && <span className="muted small"> · {workout.title}</span>}
+      </span>
+      <span className="mono">{clock(elapsed)}</span>
+      <span className="live-resume">{t('Resume')} ›</span>
+    </Link>
+  )
+}
+
+// ------------------------------------------------------------------ detail
+
+export function WorkoutDetail({ id }) {
+  const { t, number, dateTime } = usePrefs()
+  const { toast } = useNotify()
+  const { start, dialog } = useStarter()
+  const { data, loading, error, reload } = useApi(`/workouts/${id}`)
+  const [editing, setEditing] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [form, setForm] = useState({ title: '', notes: '' })
+  const [busy, setBusy] = useState(false)
+  const [records] = useState(() => {
+    try {
+      return JSON.parse(sessionStorage.getItem(`fitsync-records:${id}`) || '[]')
+    } catch {
+      return []
+    }
+  })
+
+  const w = data?.data
+  const metricText = (r) =>
+    ({
+      weight: t('Heaviest weight'),
+      one_rm: t('Best est. 1RM'),
+      volume: t('Best set volume'),
+      reps: t('Most reps'),
+      duration: t('Longest time'),
+      distance: t('Longest distance'),
+    })[r.metric]
+  const metricValue = (r) =>
+    r.metric === 'duration' ? clock(r.value) : r.metric === 'distance' ? t('{n} km', { n: number(r.value, 2) }) : r.metric === 'reps' ? r.value : `${number(r.value, 1)} ${t('kg')}`
+
+  const saveEdit = async () => {
+    setBusy(true)
+    try {
+      await api.patch(`/workouts/${id}`, form)
+      setEditing(false)
+      reload()
+    } catch (e) {
+      toast(t(errorMessage(e)), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const remove = async () => {
+    setBusy(true)
+    try {
+      await api.delete(`/workouts/${id}`)
+      toast(t('Workout deleted.'))
+      navigate('/workouts')
+    } catch (e) {
+      toast(t(errorMessage(e)), 'error')
+      setBusy(false)
+    }
+  }
+
+  const saveAsRoutine = async () => {
+    setBusy(true)
+    try {
+      const res = await api.post('/routines', {
+        title: w.title,
+        exercises: w.exercises
+          .filter((e) => e.exercise_id)
+          .map((e) => ({ exercise_id: e.exercise_id, rest_seconds: e.rest_seconds ?? 90, superset_group: e.superset_group, sets: e.sets })),
+      })
+      toast(t('Routine saved.'))
+      navigate(`/routines/${res.data.data.routine_id}`)
+    } catch (e) {
+      toast(t(errorMessage(e)), 'error')
+      setBusy(false)
+    }
+  }
+
+  const letters = w ? supersetLetters(w.exercises) : {}
+
+  return (
+    <Page
+      eyebrow={t('WORKOUT')}
+      title={w?.title || ''}
+      subtitle={w ? dateTime(w.started_at || w.session_date) : ''}
+      actions={
+        <Link to="/workouts" className="link-btn">
+          ← {t('All workouts')}
+        </Link>
+      }
+    >
+      <ErrorBox message={error} onRetry={reload} />
+      {loading && !w && <Loader />}
+      {w && (
+        <div className="stack-lg">
+          <Card>
+            <div className="row gap wrap">
+              <WorkoutStats label={t('Duration')} value={durationLabel(w.duration_seconds, t)} />
+              <WorkoutStats label={t('Volume')} value={`${number(w.volume_kg)} ${t('kg')}`} />
+              <WorkoutStats label={t('Sets')} value={w.sets_count} />
+              <WorkoutStats label={t('Records')} value={w.records_count ? `🏆 ${w.records_count}` : '0'} />
+            </div>
+            {w.notes && <p className="m0">{w.notes}</p>}
+            <div className="row gap-sm wrap">
+              {w.exercises.length > 0 && (
+                <>
+                  <Button size="sm" onClick={() => start({ title: w.title, exercises: fromSaved(w.exercises) })}>
+                    ↻ {t('Repeat workout')}
+                  </Button>
+                  <Button size="sm" variant="ghost" busy={busy} onClick={saveAsRoutine}>
+                    ☆ {t('Save as routine')}
+                  </Button>
+                </>
+              )}
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setForm({ title: w.title || '', notes: w.notes || '' })
+                  setEditing(true)
+                }}
+              >
+                ✎ {t('Edit')}
+              </Button>
+              <Button size="sm" variant="ghost" className="danger-text" onClick={() => setConfirmDelete(true)}>
+                {t('Delete')}
+              </Button>
+            </div>
+          </Card>
+
+          {records.length > 0 && (
+            <Card title={`🏆 ${t('New personal records')}`}>
+              <ul className="plain-list">
+                {records.map((r, i) => (
+                  <li key={i} className="row between gap-sm">
+                    <span>
+                      <strong>{t(r.exercise_name)}</strong> · {metricText(r)}
+                    </span>
+                    <span>
+                      <strong>{metricValue(r)}</strong>
+                      {r.previous ? <span className="muted small"> ({t('was {v}', { v: metricValue({ ...r, value: r.previous }) })})</span> : null}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+
+          {w.exercises.length === 0 && <p className="muted">{t('This workout was logged without exercise details.')}</p>}
+
+          {w.exercises.map((e) => {
+            const badges = setBadges(e.sets)
+            return (
+              <Card key={e.workout_exercise_id}>
+                <div className="row between gap-sm wrap">
+                  <div>
+                    {e.exercise_id ? (
+                      <Link to={`/exercises/${e.exercise_id}`} className="exercise-name">
+                        {t(e.name)}
+                      </Link>
+                    ) : (
+                      <strong>{t(e.name)}</strong>
+                    )}
+                    {e.superset_group && <span className="superset-tag"> {t('Superset {x}', { x: letters[e.superset_group] })}</span>}
+                  </div>
+                  {e.rest_seconds ? <span className="muted small">⏱ {clock(e.rest_seconds)}</span> : null}
+                </div>
+                {e.notes && <p className="muted small m0">{e.notes}</p>}
+                <table className="table set-summary">
+                  <thead>
+                    <tr>
+                      <th>{t('SET')}</th>
+                      <th>{t('WEIGHT & REPS')}</th>
+                      <th className="end">{t('Est. 1RM')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {e.sets.map((st, i) => (
+                      <tr key={st.set_id} className={`type-${st.set_type}`}>
+                        <td>
+                          <span className="set-badge">{badges[i]}</span>
+                        </td>
+                        <td>
+                          {setLabel(st, e.tracking, t, number)} {st.is_record && <span title={t('Personal record')}>🏆</span>}
+                        </td>
+                        <td className="end muted">
+                          {e.tracking === 'weight_reps' && num(st.reps) && st.reps <= 12 && st.weight_kg
+                            ? `${number(st.reps === 1 ? st.weight_kg : st.weight_kg * (1 + st.reps / 30), 1)} ${t('kg')}`
+                            : '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </Card>
+            )
+          })}
         </div>
       )}
 
-      <Card title={t('Workout history')}>
-        {(sessions.data?.data || []).length === 0 ? (
-          <p className="muted">{t('No workouts logged yet.')}</p>
-        ) : (
-          <table className="table">
-            <thead>
-              <tr>
-                <th>{t('Date')}</th>
-                <th>{t('Plan')}</th>
-                <th>{t('Duration')}</th>
-                <th>{t('Status')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {sessions.data.data.map((s) => (
-                <tr key={s.session_id}>
-                  <td>{fmtDate(s.session_date)}</td>
-                  <td>{s.plan?.title || t('Free workout')}</td>
-                  <td>{t('{n} min', { n: s.duration_minutes })}</td>
-                  <td><StatusBadge status={s.status} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </Card>
+      <Modal open={editing} title={t('Edit workout')} onClose={() => setEditing(false)} footer={<Button onClick={saveEdit} busy={busy}>{t('Save')}</Button>}>
+        <div className="stack">
+          <Field label={t('Workout name')}>
+            <Input value={form.title} maxLength={120} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+          </Field>
+          <Field label={t('Notes')}>
+            <Textarea value={form.notes} maxLength={2000} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+          </Field>
+        </div>
+      </Modal>
 
-      <LogSessionModal open={logOpen} onClose={() => setLogOpen(false)} plans={list} onSaved={sessions.reload} />
+      <Modal
+        open={confirmDelete}
+        title={t('Delete this workout?')}
+        onClose={() => setConfirmDelete(false)}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setConfirmDelete(false)}>
+              {t('Cancel')}
+            </Button>
+            <Button variant="danger" busy={busy} onClick={remove}>
+              {t('Delete')}
+            </Button>
+          </>
+        }
+      >
+        <p>{t('Its sets and records will be removed from your history.')}</p>
+      </Modal>
+      {dialog(t)}
+    </Page>
+  )
+}
+
+// ------------------------------------------------------------------ routine editor
+
+export function RoutineEditor({ id }) {
+  const { t } = usePrefs()
+  const existing = useApi(id ? `/routines/${id}` : null)
+
+  if (id && !existing.data) {
+    return (
+      <Page eyebrow={t('ROUTINE')} title={t('Edit routine')}>
+        <ErrorBox message={existing.error} onRetry={existing.reload} />
+        {existing.loading && <Loader />}
+      </Page>
+    )
+  }
+  return <RoutineForm key={id || 'new'} id={id} initial={existing.data?.data} />
+}
+
+function RoutineForm({ id, initial }) {
+  const { t } = usePrefs()
+  const { toast } = useNotify()
+  const [title, setTitle] = useState(initial?.title || '')
+  const [notes, setNotes] = useState(initial?.notes || '')
+  const [exercises, setExercises] = useState(() => (initial ? fromSaved(initial.exercises, true) : []))
+  const [picker, setPicker] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const actions = exerciseListActions(setExercises)
+  const letters = supersetLetters(exercises)
+
+  const pick = (picked) => {
+    if (picker?.replaceKey) {
+      setExercises(exercises.map((e) => (e.key === picker.replaceKey ? { ...newExercise(picked[0]), key: e.key, rest_seconds: e.rest_seconds, superset_group: e.superset_group } : e)))
+    } else {
+      setExercises([...exercises, ...picked.map((ex) => newExercise(ex))])
+    }
+  }
+
+  const save = async () => {
+    if (!title.trim()) {
+      toast(t('Give the routine a name.'), 'error')
+      return
+    }
+    if (!exercises.length) {
+      toast(t('Add at least one exercise.'), 'error')
+      return
+    }
+    setBusy(true)
+    const payload = {
+      title: title.trim(),
+      notes: notes || null,
+      exercises: exercises.map((e) => ({
+        exercise_id: e.exercise_id,
+        rest_seconds: e.rest_seconds,
+        superset_group: e.superset_group,
+        notes: e.notes || null,
+        sets: e.sets.map((s) => ({ set_type: s.set_type, weight_kg: num(s.weight_kg), reps: num(s.reps), duration_seconds: num(s.duration_seconds), distance_km: num(s.distance_km) })),
+      })),
+    }
+    try {
+      if (id) await api.put(`/routines/${id}`, payload)
+      else await api.post('/routines', payload)
+      toast(t('Routine saved.'))
+      navigate('/workouts')
+    } catch (e) {
+      toast(t(errorMessage(e)), 'error')
+      setBusy(false)
+    }
+  }
+
+  const remove = async () => {
+    setBusy(true)
+    try {
+      await api.delete(`/routines/${id}`)
+      toast(t('Routine deleted.'))
+      navigate('/workouts')
+    } catch (e) {
+      toast(t(errorMessage(e)), 'error')
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Page
+      eyebrow={t('ROUTINE')}
+      title={id ? t('Edit routine') : t('New routine')}
+      actions={
+        <>
+          <Link to="/workouts" className="link-btn">
+            {t('Cancel')}
+          </Link>
+          <Button onClick={save} busy={busy}>
+            {t('Save routine')}
+          </Button>
+        </>
+      }
+    >
+      <div className="stack-lg routine-editor">
+        <Card>
+          <Field label={t('Routine name')}>
+            <Input value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} placeholder={t('e.g. Push day')} />
+          </Field>
+          <Field label={t('Notes')}>
+            <Textarea value={notes} maxLength={2000} onChange={(e) => setNotes(e.target.value)} />
+          </Field>
+        </Card>
+
+        {exercises.length === 0 && <Empty icon="➕" title={t('No exercises yet')} text={t('Add the exercises and the sets you plan to do.')} />}
+        {exercises.map((ex, i) => (
+          <ExerciseBlock
+            key={ex.key}
+            mode="routine"
+            ex={ex}
+            index={i}
+            count={exercises.length}
+            supersetLabel={ex.superset_group ? letters[ex.superset_group] : null}
+            onChange={(next) => actions.change(ex.key, next)}
+            onRemove={() => actions.remove(ex.key)}
+            onMove={(dir) => actions.move(i, dir)}
+            onReplace={() => setPicker({ replaceKey: ex.key })}
+            onToggleSuperset={() => actions.toggleSuperset(i)}
+          />
+        ))}
+
+        <div className="live-actions">
+          <Button onClick={() => setPicker({ replaceKey: null })}>+ {t('Add exercises')}</Button>
+          {id && (
+            <Button variant="ghost" className="danger-text" onClick={() => setConfirmDelete(true)}>
+              {t('Delete routine')}
+            </Button>
+          )}
+        </div>
+      </div>
+
+      <ExercisePicker open={Boolean(picker)} single={Boolean(picker?.replaceKey)} onClose={() => setPicker(null)} onPick={pick} />
+      <Modal
+        open={confirmDelete}
+        title={t('Delete this routine?')}
+        onClose={() => setConfirmDelete(false)}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setConfirmDelete(false)}>
+              {t('Cancel')}
+            </Button>
+            <Button variant="danger" busy={busy} onClick={remove}>
+              {t('Delete')}
+            </Button>
+          </>
+        }
+      >
+        <p>{t('Workouts you already logged with it are kept.')}</p>
+      </Modal>
+    </Page>
+  )
+}
+
+// ------------------------------------------------------------------ exercise history
+
+const CHART_METRICS = {
+  weight_reps: [
+    ['one_rm', 'Best est. 1RM'],
+    ['weight', 'Heaviest weight'],
+    ['session_volume', 'Workout volume'],
+  ],
+  reps: [['reps', 'Most reps']],
+  duration: [['duration', 'Longest time']],
+  distance_time: [['distance', 'Longest distance']],
+}
+
+export function ExerciseHistory({ id }) {
+  const { t, number, date: fmtDate, shortDate } = usePrefs()
+  const { data, loading, error, reload } = useApi(`/exercises/${id}/history`)
+  const [metric, setMetric] = useState(null)
+
+  const h = data?.data
+  const tracking = h?.exercise.tracking || 'weight_reps'
+  const metrics = CHART_METRICS[tracking]
+  const active = metric && metrics.some(([m]) => m === metric) ? metric : metrics[0][0]
+  const fmt = (m, v) =>
+    m === 'duration' ? clock(v) : m === 'distance' ? t('{n} km', { n: number(v, 2) }) : m === 'reps' ? number(v) : `${number(v, 1)} ${t('kg')}`
+  const r = h?.records
+
+  return (
+    <Page
+      eyebrow={h ? t(label(h.exercise.muscle_group)) : t('EXERCISE')}
+      title={h ? t(h.exercise.name) : ''}
+      subtitle={h?.exercise.equipment ? t(label(h.exercise.equipment)) : ''}
+      actions={
+        <Link to="/workouts" className="link-btn">
+          ← {t('Workouts')}
+        </Link>
+      }
+    >
+      <ErrorBox message={error} onRetry={reload} />
+      {loading && !h && <Loader />}
+      {h && (
+        <div className="stack-lg">
+          {!r ? (
+            <Empty icon="📈" title={t('No history yet')} text={t('Log this exercise in a workout to see your records and progress.')} />
+          ) : (
+            <>
+              <div className="grid grid-4">
+                {tracking === 'weight_reps' && (
+                  <>
+                    <Stat label={t('Heaviest weight')} value={fmt('weight', r.weight)} />
+                    <Stat label={t('Best est. 1RM')} value={fmt('one_rm', r.one_rm)} />
+                    <Stat label={t('Best set volume')} value={fmt('volume', r.volume)} />
+                  </>
+                )}
+                {tracking === 'reps' && <Stat label={t('Most reps')} value={fmt('reps', r.reps)} />}
+                {tracking === 'duration' && <Stat label={t('Longest time')} value={fmt('duration', r.duration)} />}
+                {tracking === 'distance_time' && <Stat label={t('Longest distance')} value={fmt('distance', r.distance)} />}
+                <Stat label={t('Best set')} value={setLabel(r.best_set, tracking, t, number)} hint={t('{n} sets logged', { n: r.total_sets })} />
+              </div>
+
+              <Card
+                title={t('Progress')}
+                action={
+                  metrics.length > 1 && (
+                    <Select value={active} onChange={(e) => setMetric(e.target.value)} aria-label={t('Chart')} style={{ width: 'auto' }}>
+                      {metrics.map(([m, text]) => (
+                        <option key={m} value={m}>
+                          {t(text)}
+                        </option>
+                      ))}
+                    </Select>
+                  )
+                }
+              >
+                {h.chart.length < 2 ? (
+                  <p className="muted m0">{t('Log this exercise in at least two workouts to see a trend.')}</p>
+                ) : (
+                  <LineChart
+                    data={h.chart.map((p) => ({ label: shortDate(p.date), value: p[active], tooltip: `${fmtDate(p.date)} · ${fmt(active, p[active])}` }))}
+                    format={(v) => fmt(active, v)}
+                    ariaLabel={t(metrics.find(([m]) => m === active)[1])}
+                  />
+                )}
+              </Card>
+            </>
+          )}
+
+          {h.sessions.length > 0 && (
+            <Card title={t('History')}>
+              <div className="stack">
+                {h.sessions.map((s) => {
+                  const badges = setBadges(s.sets)
+                  return (
+                    <Link key={s.session_id} to={`/workouts/${s.session_id}`} className="history-card">
+                      <div className="row between gap-sm">
+                        <strong>{s.title}</strong>
+                        <span className="muted small">{fmtDate(s.date)}</span>
+                      </div>
+                      <ul className="plain-list small">
+                        {s.sets.map((st, i) => (
+                          <li key={st.set_id} className={`type-${st.set_type}`}>
+                            <span className="set-badge">{badges[i]}</span> {setLabel(st, tracking, t, number)} {st.is_record ? '🏆' : ''}
+                          </li>
+                        ))}
+                      </ul>
+                    </Link>
+                  )
+                })}
+              </div>
+            </Card>
+          )}
+
+          {h.exercise.instructions && (
+            <Card title={t('How to do it')}>
+              <p className="m0">{t(h.exercise.instructions)}</p>
+              {h.exercise.video_url && (
+                <a href={h.exercise.video_url} target="_blank" rel="noopener noreferrer">
+                  ▶ {t('Watch video')}
+                </a>
+              )}
+            </Card>
+          )}
+        </div>
+      )}
     </Page>
   )
 }
