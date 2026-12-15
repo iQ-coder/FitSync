@@ -1415,6 +1415,13 @@ const ar = {
   'Greek yogurt (plain, nonfat)': 'لبن يوناني (سادة، خالي الدسم)',
   'Almonds': 'لوز',
   'Hummus': 'حمّص بطحينة',
+  'Last': 'الأخير',
+  'Period': 'الفترة',
+  'Working sets, today': 'المجموعات الأساسية، اليوم',
+  'Working sets, last 7 days': 'المجموعات الأساسية، آخر 7 أيام',
+  'Your last workout': 'تمرينك الأخير',
+  'Nothing logged today yet.': 'لم تسجّل أي تمرين اليوم بعد.',
+  'Tick your sets and the muscles you worked light up here.': 'علّم مجموعاتك المنجزة وستضيء هنا العضلات التي مرّنتها.',
 }
 
 export default ar

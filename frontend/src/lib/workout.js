@@ -81,6 +81,7 @@ export function newExercise(ex, sets = null, extra = {}) {
     exercise_id: ex.exercise_id,
     name: ex.name,
     muscle_group: ex.muscle_group,
+    muscles: ex.muscles, // known for exercises from the picker; others come with the previous sets
     equipment: ex.equipment,
     tracking: ex.tracking || 'weight_reps',
     rest_seconds: ex.rest_seconds ?? 90,
@@ -138,6 +139,24 @@ export function totals(workout) {
     }
   }
   return { volume, done, pending }
+}
+
+/**
+ * Muscles of the ticked working sets: 1 per main muscle, 0.5 per helper.
+ * Same rule and shape as the server's Muscles::tally. map: exercise id -> [main, helpers]
+ */
+export function liveMuscles(workout, map = {}) {
+  const sets = {}
+  for (const ex of workout?.exercises || []) {
+    const done = ex.sets.filter((s) => s.done && s.set_type !== 'warmup').length
+    if (!done) continue
+    const [main, helpers] = ex.muscles || map[ex.exercise_id] || [[], []]
+    for (const m of main) sets[m] = (sets[m] || 0) + done
+    for (const m of helpers) sets[m] = (sets[m] || 0) + done / 2
+  }
+  return Object.entries(sets)
+    .map(([muscle, n]) => ({ muscle, sets: n }))
+    .sort((a, b) => b.sets - a.sets)
 }
 
 export function hasValues(s, tracking) {

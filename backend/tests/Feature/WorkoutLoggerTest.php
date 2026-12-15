@@ -146,7 +146,7 @@ class WorkoutLoggerTest extends TestCase
         $this->assertSame(1, $stats['streak_weeks']);
         $this->assertSame(2, $stats['total_workouts']);
         $this->assertSame([['muscle_group' => 'legs', 'sets' => 2], ['muscle_group' => 'chest', 'sets' => 1]], $stats['muscle_split_30d']);
-        $this->assertContains('quads', array_column($stats['muscles_30d'], 'muscle'));
+        $this->assertContains('quads', array_column($stats['muscles']['month'], 'muscle'));
     }
 
     public function test_muscles_count_main_sets_full_and_helpers_half(): void
@@ -160,7 +160,37 @@ class WorkoutLoggerTest extends TestCase
 
         $expected = ['chest' => 3, 'shoulders' => 1.5, 'triceps' => 1.5];
         $this->assertEquals($expected, array_column($this->getJson("/api/workouts/{$id}")->json('data.muscles'), 'sets', 'muscle'));
-        $this->assertEquals($expected, array_column($this->getJson('/api/workouts/stats')->json('data.muscles_30d'), 'sets', 'muscle'));
+        $this->assertEquals($expected, array_column($this->getJson('/api/workouts/stats')->json('data.muscles.month'), 'sets', 'muscle'));
+    }
+
+    public function test_muscles_by_period(): void
+    {
+        $squat = fn ($at) => $this->workout(
+            [['exercise_id' => $this->ex('Leg Extension'), 'sets' => [['weight_kg' => 40, 'reps' => 10, 'is_completed' => true]]]],
+            ['title' => 'Legs', 'started_at' => $at->toIso8601String(), 'finished_at' => $at->addMinutes(30)->toIso8601String()]
+        )->assertCreated();
+        $squat(now()->subDays(20)->toImmutable());
+        $squat(now()->subDays(3)->toImmutable());
+
+        $sets = fn () => collect($this->getJson('/api/workouts/stats')->assertOk()->json('data.muscles'))
+            ->map(fn ($m) => array_column($m, 'sets', 'muscle'))->all();
+        $this->assertEquals(['today' => [], 'last' => ['quads' => 1], 'week' => ['quads' => 1], 'month' => ['quads' => 2]], $sets());
+
+        // A workout today becomes both "today" and "last".
+        $now = now()->toImmutable();
+        $this->workout(
+            [['exercise_id' => $this->ex('Crunch'), 'sets' => [['reps' => 20, 'is_completed' => true]]]],
+            ['title' => 'Abs', 'started_at' => $now->subMinute()->toIso8601String(), 'finished_at' => $now->toIso8601String()]
+        )->assertCreated();
+        $this->assertEquals(['abs' => 1], $sets()['today']);
+        $this->assertEquals(['abs' => 1], $sets()['last']);
+        $this->assertSame('Abs', $this->getJson('/api/workouts/stats')->json('data.last_workout.title'));
+    }
+
+    public function test_previous_returns_muscles_for_live_map(): void
+    {
+        $id = $this->ex('Barbell Bench Press');
+        $this->assertSame([['chest'], ['shoulders', 'triceps']], $this->getJson("/api/workouts/previous?exercise_ids={$id}")->json("muscles.{$id}"));
     }
 
     public function test_every_library_exercise_has_a_muscle_map(): void

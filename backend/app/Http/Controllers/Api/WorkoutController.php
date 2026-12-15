@@ -94,7 +94,13 @@ class WorkoutController extends Controller
     {
         $data = $request->validate(['exercise_ids' => ['required', 'string', 'regex:/^\d+(,\d+){0,49}$/']]);
 
-        return response()->json(['data' => $this->logger->previousSets($request->user()->athlete, explode(',', $data['exercise_ids']))]);
+        $ids = explode(',', $data['exercise_ids']);
+
+        return response()->json([
+            'data' => $this->logger->previousSets($request->user()->athlete, $ids),
+            // For the live body map: exercise id => [main muscles, helper muscles]
+            'muscles' => Exercise::findMany($ids)->mapWithKeys(fn (Exercise $e) => [$e->exercise_id => $e->muscles]),
+        ]);
     }
 
     public function exerciseHistory(Request $request, string $exerciseId): JsonResponse
