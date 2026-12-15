@@ -312,7 +312,7 @@ class WorkoutLogger
     }
 
     /**
-     * Weekly totals for the last 12 weeks, streak and muscle split (last 30 days).
+     * Weekly totals for the last 12 weeks, streak and muscles trained (today, last workout, 7 and 30 days).
      */
     public function stats(Athlete $athlete): array
     {
@@ -347,19 +347,15 @@ class WorkoutLogger
             }
         }
 
-        $trained = WorkoutSet::query()
-            ->join('workout_exercises', 'workout_exercises.workout_exercise_id', '=', 'workout_sets.workout_exercise_id')
-            ->join('workout_sessions', 'workout_sessions.session_id', '=', 'workout_exercises.session_id')
-            ->join('exercises', 'exercises.exercise_id', '=', 'workout_exercises.exercise_id')
-            ->where('workout_sessions.athlete_id', $athlete->athlete_id)
-            ->where('workout_sets.set_type', '!=', 'warmup')
-            ->whereDate('workout_sessions.session_date', '>=', CarbonImmutable::now($tz)->subDays(29)->toDateString())
-            ->groupBy('exercises.name', 'exercises.muscle_group')
-            ->select('exercises.name', 'exercises.muscle_group', DB::raw('COUNT(*) as sets'))
-            ->get()
-            ->map(fn ($r) => ['name' => $r->name, 'group' => $r->muscle_group, 'sets' => (int) $r->sets]);
+        $today = CarbonImmutable::now($tz);
+        $last30 = $this->trainedSets($athlete, $today->subDays(29));
+        $last = $athlete->workoutSessions()
+            ->where('status', 'completed')
+            ->whereHas('exercises')
+            ->latest('session_date')->latest('session_id')
+            ->first();
 
-        $groups = $trained->groupBy('group')
+        $groups = $last30->groupBy('group')
             ->map(fn ($rows, $group) => ['muscle_group' => $group, 'sets' => $rows->sum('sets')])
             ->sortByDesc('sets');
 
@@ -368,7 +364,35 @@ class WorkoutLogger
             'streak_weeks' => $streak,
             'total_workouts' => $athlete->workoutSessions()->where('status', 'completed')->count(),
             'muscle_split_30d' => $groups->values(),
-            'muscles_30d' => Muscles::tally($trained),
+            'muscles' => [
+                'today' => Muscles::tally($this->trainedSets($athlete, $today)),
+                'last' => $last ? Muscles::tally($this->trainedSets($athlete, null, $last->session_id)) : [],
+                'week' => Muscles::tally($this->trainedSets($athlete, $today->subDays(6))),
+                'month' => Muscles::tally($last30),
+            ],
+            'last_workout' => $last ? [
+                'session_id' => $last->session_id,
+                'title' => $last->title,
+                'session_date' => $last->session_date->toDateString(),
+            ] : null,
         ];
+    }
+
+    /** Working sets per exercise, since a day or in one workout. */
+    private function trainedSets(Athlete $athlete, ?CarbonImmutable $since, ?int $sessionId = null): Collection
+    {
+        return WorkoutSet::query()
+            ->join('workout_exercises', 'workout_exercises.workout_exercise_id', '=', 'workout_sets.workout_exercise_id')
+            ->join('workout_sessions', 'workout_sessions.session_id', '=', 'workout_exercises.session_id')
+            ->join('exercises', 'exercises.exercise_id', '=', 'workout_exercises.exercise_id')
+            ->where('workout_sessions.athlete_id', $athlete->athlete_id)
+            ->where('workout_sets.set_type', '!=', 'warmup')
+            ->when($since, fn ($q) => $q->whereDate('workout_sessions.session_date', '>=', $since->toDateString()))
+            ->when($sessionId, fn ($q) => $q->where('workout_sessions.session_id', $sessionId))
+            ->groupBy('exercises.name', 'exercises.muscle_group')
+            ->select('exercises.name', 'exercises.muscle_group', DB::raw('COUNT(*) as sets'))
+            ->get()
+            ->map(fn ($r) => ['name' => $r->name, 'group' => $r->muscle_group, 'sets' => (int) $r->sets])
+            ->toBase();
     }
 }

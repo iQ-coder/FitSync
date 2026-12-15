@@ -61,8 +61,8 @@ function Figure({ shapes, levels, active, onActive, title, caption }) {
         <g
           key={muscle}
           className={`muscle level-${levels[muscle] || 0} ${active === muscle ? 'active' : ''}`}
-          onMouseEnter={() => onActive(muscle)}
-          onClick={() => onActive(muscle)}
+          onMouseEnter={onActive && (() => onActive(muscle))}
+          onClick={onActive && (() => onActive(muscle))}
         >
           {paths.map((d) => (
             <path key={d} d={d} />
@@ -78,8 +78,26 @@ function Figure({ shapes, levels, active, onActive, title, caption }) {
         <g>{half}</g>
         <g transform="scale(-1,1)">{half}</g>
       </svg>
-      <figcaption className="muted small">{caption}</figcaption>
+      {caption && <figcaption className="muted small">{caption}</figcaption>}
     </figure>
+  )
+}
+
+/** muscle -> colour step 1-4 */
+function levelsOf(muscles, fullAt) {
+  const onBody = muscles.filter((m) => FRONT[m.muscle] || BACK[m.muscle])
+  const top = Math.max(fullAt, ...onBody.map((m) => m.sets))
+  return Object.fromEntries(onBody.map((m) => [m.muscle, Math.max(1, Math.ceil((m.sets / top) * 4))]))
+}
+
+/** Tiny front and back figures without labels, for a button. */
+export function MiniBody({ muscles, fullAt = 1 }) {
+  const levels = levelsOf(muscles, fullAt)
+  return (
+    <span className="mini-body" aria-hidden="true">
+      <Figure shapes={FRONT} levels={levels} />
+      <Figure shapes={BACK} levels={levels} />
+    </span>
   )
 }
 
@@ -93,16 +111,16 @@ function setsText(n, shown, lang) {
 /**
  * muscles: [{ muscle, sets }] sorted by sets, from the API.
  * The list keeps the numbers readable without relying on colour.
+ * fullAt: sets needed for the strongest colour, so a live workout fills in step by step.
  */
-export default function BodyMap({ muscles, limit = 6 }) {
+export default function BodyMap({ muscles, limit = 6, fullAt = 1 }) {
   const { t, number, lang } = usePrefs()
   const [active, setActive] = useState(null)
   const [all, setAll] = useState(false)
 
   const sets = Object.fromEntries(muscles.map((m) => [m.muscle, m.sets]))
   const onBody = muscles.filter((m) => FRONT[m.muscle] || BACK[m.muscle])
-  const top = Math.max(1, ...onBody.map((m) => m.sets))
-  const levels = Object.fromEntries(onBody.map((m) => [m.muscle, Math.max(1, Math.ceil((m.sets / top) * 4))]))
+  const levels = levelsOf(muscles, fullAt)
   const name = (m) => t(label(m))
   const amount = (n) => setsText(n, number(n, 1), lang)
   const summary = onBody.map((m) => `${name(m.muscle)}: ${amount(m.sets)}`).join(', ')

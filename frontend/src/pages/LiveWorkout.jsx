@@ -7,9 +7,11 @@ import { navigate } from '../lib/router'
 import { Button, Empty, Field, Input, Modal, Textarea } from '../components/ui'
 import ExerciseBlock from '../components/ExerciseBlock'
 import ExercisePicker from '../components/ExercisePicker'
+import BodyMap, { MiniBody } from '../components/BodyMap'
 import {
   clearLiveWorkout,
   clock,
+  liveMuscles,
   newExercise,
   restDoneSignal,
   toPayload,
@@ -17,6 +19,9 @@ import {
   updateLiveWorkout,
   useLiveWorkout,
 } from '../lib/workout'
+
+/** Sets on one muscle that give the strongest colour while training. */
+const LIVE_FULL_AT = 4
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 
@@ -76,6 +81,7 @@ export default function LiveWorkout() {
   const [confirmPending, setConfirmPending] = useState(false)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [showMuscles, setShowMuscles] = useState(false)
 
   useInterval(() => setNow(Date.now()), 1000)
 
@@ -109,6 +115,7 @@ export default function LiveWorkout() {
   const elapsed = (now - new Date(workout.started_at).getTime()) / 1000
   const { volume, done, pending } = totals(workout)
   const letters = supersetLetters(workout.exercises)
+  const muscles = liveMuscles(workout, previous.data?.muscles)
   const setExercises = (fn) => updateLiveWorkout((w) => ({ ...w, exercises: fn(w.exercises) }))
   const actions = exerciseListActions(setExercises)
 
@@ -192,6 +199,9 @@ export default function LiveWorkout() {
           </div>
         </div>
         <div className="row gap-sm">
+          <button type="button" className="mini-body-btn" onClick={() => setShowMuscles(true)} aria-label={t('Muscles trained')} title={t('Muscles trained')}>
+            <MiniBody muscles={muscles} fullAt={LIVE_FULL_AT} />
+          </button>
           <Button onClick={askFinish}>{t('Finish')}</Button>
         </div>
       </div>
@@ -244,6 +254,11 @@ export default function LiveWorkout() {
       )}
 
       <ExercisePicker open={Boolean(picker)} single={Boolean(picker?.replaceKey)} onClose={() => setPicker(null)} onPick={addExercises} />
+
+      <Modal open={showMuscles} title={t('Muscles trained')} onClose={() => setShowMuscles(false)}>
+        {muscles.length === 0 && <p className="muted m0">{t('Tick your sets and the muscles you worked light up here.')}</p>}
+        <BodyMap muscles={muscles} fullAt={LIVE_FULL_AT} />
+      </Modal>
 
       <Modal
         open={confirmPending}

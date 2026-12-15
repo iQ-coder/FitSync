@@ -296,19 +296,57 @@ export default function Workouts() {
               <Loader />
             )}
           </Card>
-          <Card title={t('Muscles trained')} subtitle={t('Working sets, last 30 days')}>
-            {!s ? (
-              <Loader />
-            ) : (s.muscles_30d || []).length === 0 ? (
-              <p className="muted m0">{t('Log a workout to see which muscles you train most.')}</p>
-            ) : (
-              <BodyMap muscles={s.muscles_30d} />
-            )}
-          </Card>
+          <MusclesCard stats={s} />
         </div>
       </div>
       {dialog(t)}
     </Page>
+  )
+}
+
+const PERIODS = [
+  ['today', 'Today'],
+  ['last', 'Last'],
+  ['week', '7 days'],
+  ['month', '30 days'],
+]
+
+function MusclesCard({ stats }) {
+  const { t, date: fmtDate } = usePrefs()
+  const [picked, setPicked] = useState(null)
+
+  const periods = stats?.muscles
+  // Until the user picks one: today if they trained, else the last workout.
+  const period = picked || (periods?.today.length ? 'today' : 'last')
+  const muscles = periods?.[period] || []
+  const last = stats?.last_workout
+  const subtitle = {
+    today: t('Working sets, today'),
+    last: last ? `${last.title || t('Workout')} · ${fmtDate(last.session_date)}` : t('Your last workout'),
+    week: t('Working sets, last 7 days'),
+    month: t('Working sets, last 30 days'),
+  }[period]
+
+  return (
+    <Card title={t('Muscles trained')} subtitle={subtitle}>
+      <div className="seg seg-fill" role="group" aria-label={t('Period')}>
+        {PERIODS.map(([key, text]) => (
+          <button key={key} type="button" className={period === key ? 'active' : ''} aria-pressed={period === key} onClick={() => setPicked(key)}>
+            {t(text)}
+          </button>
+        ))}
+      </div>
+      {!stats ? (
+        <Loader />
+      ) : (
+        <>
+          {muscles.length === 0 && (
+            <p className="muted m0">{period === 'today' ? t('Nothing logged today yet.') : t('Log a workout to see which muscles you train most.')}</p>
+          )}
+          <BodyMap key={period} muscles={muscles} />
+        </>
+      )}
+    </Card>
   )
 }
 

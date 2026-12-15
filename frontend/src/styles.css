@@ -2990,3 +2990,60 @@ textarea.input {
 .progress-page .page-header {
   margin-bottom: 22px;
 }
+
+.seg-fill {
+  display: flex;
+}
+
+.seg-fill button {
+  flex: 1;
+  padding: 7px 4px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* Live workout: small figure in the header that opens the full body map */
+.mini-body-btn {
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-input);
+  cursor: pointer;
+}
+
+.mini-body-btn:hover {
+  border-color: var(--primary-border);
+}
+
+.mini-body {
+  display: flex;
+  gap: 4px;
+}
+
+.mini-body figure {
+  margin: 0;
+}
+
+.mini-body svg {
+  display: block;
+  width: 22px;
+  height: 56px;
+}
+
+@media (max-width: 640px) {
+  .live-stats {
+    gap: 12px;
+  }
+
+  .mini-body-btn {
+    padding: 3px 5px;
+  }
+
+  .mini-body svg {
+    width: 18px;
+    height: 46px;
+  }
+}
