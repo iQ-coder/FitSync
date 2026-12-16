@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 
@@ -22,7 +23,13 @@ class Food extends Model
         'fat_per_100g',
         'serving_unit',
         'unit_grams',
+        'barcode',
+        'created_by_athlete_id',
     ];
+
+    protected $hidden = ['created_by_athlete_id'];
+
+    protected $appends = ['mine'];
 
     protected $casts = [
         'calories_per_100g' => 'decimal:2',
@@ -35,12 +42,40 @@ class Food extends Model
     private const MAX_GRAMS = 10000;
     private const MAX_UNITS = 100;
 
+    /** Typed in by an athlete, not from the shared list. */
+    public function getMineAttribute(): bool
+    {
+        return $this->created_by_athlete_id !== null;
+    }
+
+    /** Shared foods, plus the ones this athlete typed in. */
+    public function scopeAvailableTo(Builder $query, ?int $athleteId): void
+    {
+        $query->where(fn (Builder $q) => $q
+            ->whereNull('created_by_athlete_id')
+            ->when($athleteId, fn (Builder $q) => $q->orWhere('created_by_athlete_id', $athleteId)));
+    }
+
+    /** Food names are unique, so a second "Corn Flakes" gets its barcode or a number added. */
+    public static function freeName(string $name, ?string $barcode = null): string
+    {
+        $name = mb_substr(trim($name), 0, 120);
+        $taken = fn (string $n) => static::whereRaw('LOWER(name) = ?', [mb_strtolower($n)])->exists();
+        $try = $name;
+        for ($i = 1; $taken($try); $i++) {
+            $try = $name.' ('.($barcode && $i === 1 ? $barcode : trim("{$barcode} ").($barcode ? '-' : '').($i + 1)).')';
+        }
+
+        return $try;
+    }
+
     /**
      * Case-insensitive lookup (SQLite is case-sensitive, MySQL is not).
      */
     public static function findByName(string $name): ?self
     {
         return static::query()
+            ->availableTo(auth()->user()?->athlete?->athlete_id)
             ->whereRaw('LOWER(name) = ?', [mb_strtolower(trim($name))])
             ->first();
     }
@@ -49,6 +84,7 @@ class Food extends Model
      * Turns what the user typed into grams.
      *
      *   "200g", "200 grams", "0.2kg", "7oz"  -> weight
+     *   "250ml", "1l"  -> weight, counting 1 ml as 1 g
      *   "3 eggs", "2 rice cakes", "egg"      -> units (only for foods that have a unit)
      *
      * @throws ValidationException
@@ -58,14 +94,14 @@ class Food extends Model
         $text = mb_strtolower(trim($serving));
 
         if (preg_match(
-            '/(\d+(?:[.,]\d+)?)\s*(kg|kilograms?|grams?|gr|g|oz)(?![a-z])/u',
+            '/(\d+(?:[.,]\d+)?)\s*(kg|kilograms?|grams?|gr|g|oz|ml|l)(?![a-z])/u',
             $text,
             $m
         )) {
             $value = (float) str_replace(',', '.', $m[1]);
 
             $grams = match (true) {
-                str_starts_with($m[2], 'k') => $value * 1000,
+                str_starts_with($m[2], 'k'), $m[2] === 'l' => $value * 1000,
                 $m[2] === 'oz' => $value * 28.3495,
                 default => $value,
             };

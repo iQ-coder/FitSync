@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import api from '../services/api'
 import { usePrefs } from '../lib/prefs'
+import FoodScanner from './FoodScanner'
 import { findFood, foodError, foodMatches, foodName, servingText, servingToServer, unitText } from '../lib/food'
 
 // أول رسالة خطأ من استجابة Laravel (422)
@@ -32,6 +33,9 @@ function AddFoodModal({ mealName, onClose, onAdd, initialFood = null }) {
   const [submitError, setSubmitError] = useState('')
   const [saving, setSaving] = useState(false)
 
+  const [scanning, setScanning] = useState(false)
+  const [scanned, setScanned] = useState(null) // a food found by barcode or typed in from a label
+
   const isEditing = Boolean(initialFood)
 
   // قائمة الأطعمة من قاعدة البيانات
@@ -47,6 +51,7 @@ function AddFoodModal({ mealName, onClose, onAdd, initialFood = null }) {
   const original = initialFood && name === foodName(initialFood.name, t) ? initialFood.name : null
   const serverName = pickedFood?.name || original || name.trim()
   const serverServing = servingToServer(serving)
+  const scannedId = scanned?.food_id
   const perUnit = (food) => (food.serving_unit ? `1 ${unitText(food.serving_unit, lang)}` : servingText('100g', lang))
 
   // الباك هو من يحسب السعرات والماكروز: نرسل الاسم والحجم فقط
@@ -54,14 +59,14 @@ function AddFoodModal({ mealName, onClose, onAdd, initialFood = null }) {
     setPreview(null)
     setPreviewError('')
 
-    if (!serverName || !serverServing) return
+    if (!(scannedId || serverName) || !serverServing) return
 
     let cancelled = false
 
     const timer = setTimeout(async () => {
       try {
         const res = await api.post('/foods/calculate', {
-          name: serverName,
+          ...(scannedId ? { food_id: scannedId } : { name: serverName }),
           serving: serverServing,
         })
 
@@ -75,11 +80,17 @@ function AddFoodModal({ mealName, onClose, onAdd, initialFood = null }) {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [serverName, serverServing])
+  }, [scannedId, serverName, serverServing])
 
   function pickFood(food) {
     setName(foodName(food.name, t))
     setServing((current) => current.trim() || perUnit(food))
+  }
+
+  function pickScanned(food) {
+    setScanned(food)
+    setScanning(false)
+    setServing(perUnit(food))
   }
 
   async function handleSubmit(event) {
@@ -92,6 +103,7 @@ function AddFoodModal({ mealName, onClose, onAdd, initialFood = null }) {
 
     try {
       await onAdd({
+        food_id: preview.food.food_id,
         name: preview.food.name,
         serving: serverServing,
       })
@@ -103,7 +115,7 @@ function AddFoodModal({ mealName, onClose, onAdd, initialFood = null }) {
     }
   }
 
-  const brands = [...new Set(catalog.map((food) => food.brand).filter(Boolean))].sort()
+  const brands = [...new Set(catalog.filter((food) => !food.barcode).map((food) => food.brand).filter(Boolean))].sort()
   const visibleFoods = catalog.filter(
     (food) =>
       (!brand || food.brand === brand) &&
@@ -136,7 +148,32 @@ function AddFoodModal({ mealName, onClose, onAdd, initialFood = null }) {
           </button>
         </div>
 
+        {scanning ? (
+          <>
+            <FoodScanner onFood={pickScanned} />
+            <button type="button" className="text-button" onClick={() => setScanning(false)}>
+              ← {t('Back to the food list')}
+            </button>
+          </>
+        ) : (
         <form onSubmit={handleSubmit}>
+          {scanned ? (
+            <div className="scanned-food">
+              <div className="grow">
+                <strong dir="auto">{scanned.name}</strong>
+                <small>
+                  {[scanned.brand, t('{n} kcal per 100 g', { n: number(scanned.calories_per_100g) })].filter(Boolean).join(' · ')}
+                </small>
+              </div>
+              <button type="button" className="icon-btn" onClick={() => setScanned(null)} aria-label={t('Choose another food')} title={t('Choose another food')}>
+                ✕
+              </button>
+            </div>
+          ) : (
+          <>
+          <button type="button" className="btn btn-ghost" onClick={() => setScanning(true)}>
+            📷 {t('Scan barcode')}
+          </button>
           <label>
             {t('Food name')}
             <input
@@ -189,6 +226,8 @@ function AddFoodModal({ mealName, onClose, onAdd, initialFood = null }) {
               ))}
             </div>
           )}
+          </>
+          )}
 
           <label>
             {t('Serving size')}
@@ -231,7 +270,9 @@ function AddFoodModal({ mealName, onClose, onAdd, initialFood = null }) {
             </p>
           )}
 
-          {pickedFood?.brand && (
+          {scanned ? !scanned.mine && (
+            <p className="preview-hint">{t('Compare with the label: anyone can edit the food database, so it can contain mistakes.')}</p>
+          ) : pickedFood?.brand && !pickedFood.barcode && (
             <p className="preview-hint">
               {t('Typical values for this kind of product. Check the {brand} package label for exact numbers.', { brand: t(pickedFood.brand) })}
             </p>
@@ -257,6 +298,7 @@ function AddFoodModal({ mealName, onClose, onAdd, initialFood = null }) {
             </button>
           </div>
         </form>
+        )}
       </div>
     </div>
   )

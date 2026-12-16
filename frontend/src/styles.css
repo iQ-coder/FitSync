@@ -3504,3 +3504,50 @@ textarea.input {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* Scanning a packaged food */
+.food-scanner,
+.label-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.label-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.text-button {
+  display: block;
+  align-self: center;
+  margin-inline: auto;
+  padding: 10px;
+  border: none;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 14px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.scanned-food {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--primary);
+  border-radius: 10px;
+}
+
+.scanned-food strong,
+.scanned-food small {
+  display: block;
+}
+
+.scanned-food small {
+  margin-top: 4px;
+  color: var(--text-secondary);
+}

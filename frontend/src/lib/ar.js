@@ -1536,6 +1536,22 @@ const ar = {
   'Last trained': 'آخر مرة',
   'Show all {n}': 'عرض الكل ({n})',
   'Trainee': 'المتدرّب',
+  'Barcode number': 'رقم الباركود',
+  'Scan again': 'امسح مرة أخرى',
+  'No barcode? Type the values from the label': 'لا يوجد باركود؟ اكتب القيم من الملصق',
+  'Use the "per 100 g" (or 100 ml) column of the label.': 'استخدم عمود «لكل 100 غ» (أو 100 مل) من الملصق.',
+  'Save food': 'حفظ الطعام',
+  'Back to the food list': 'العودة إلى قائمة الأطعمة',
+  '{n} kcal per 100 g': '{n} سعرة لكل 100 غ',
+  'Choose another food': 'اختر طعامًا آخر',
+  'Scan barcode': 'مسح الباركود',
+  'Compare with the label: anyone can edit the food database, so it can contain mistakes.': 'قارن القيم بالملصق: يستطيع أي شخص تعديل قاعدة بيانات الأطعمة، لذا قد تحوي أخطاء.',
+  'Calories (kcal)': 'السعرات (سعرة)',
+  'This product is not in the food database yet. Type the values from its label once, and scanning it will work from then on.': 'هذا المنتج غير موجود في قاعدة البيانات بعد. اكتب القيم من ملصقه مرة واحدة وسيعمل مسحه بعدها دائمًا.',
+  'The database has no usable nutrition values for this product. Type them from its label once, and scanning it will work from then on.': 'لا توجد قيم غذائية صالحة لهذا المنتج في قاعدة البيانات. اكتبها من ملصقه مرة واحدة وسيعمل مسحه بعدها دائمًا.',
+  'The food database could not be reached. Try again, or type the values from the label.': 'تعذّر الوصول إلى قاعدة بيانات الأطعمة. حاول مرة أخرى أو اكتب القيم من الملصق.',
+  'This is not a valid product barcode. Scan it again or check the number.': 'هذا ليس باركود منتج صالحًا. امسحه مرة أخرى أو تحقق من الرقم.',
+  'Protein, carbs and fat cannot be more than 100 g together. Use the "per 100 g" column of the label.': 'لا يمكن أن يتجاوز مجموع البروتين والكربوهيدرات والدهون 100 غ. استخدم عمود «لكل 100 غ» من الملصق.',
 }
 
 export default ar
