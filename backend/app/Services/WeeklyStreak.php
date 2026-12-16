@@ -60,6 +60,12 @@ class WeeklyStreak
         return ['goal' => $goal, 'done' => count($days), 'days' => $days, 'streak_weeks' => $streak, 'best_streak' => $best];
     }
 
+    /** The goal that was valid in the week starting on this Monday. */
+    public static function goalOn(Athlete $athlete, CarbonImmutable $monday): int
+    {
+        return (int) ($athlete->weeklyGoals()->whereDate('from_week', '<=', $monday->toDateString())->orderByDesc('from_week')->value('days') ?? self::DEFAULT_DAYS);
+    }
+
     /** Applies from the current week on. */
     public static function setGoal(Athlete $athlete, int $days): void
     {

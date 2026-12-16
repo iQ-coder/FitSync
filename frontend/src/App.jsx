@@ -10,6 +10,7 @@ import Dashboard from './pages/Dashboard'
 import Discover, { GymDetail, ProviderDetail } from './pages/Discover'
 import Bookings from './pages/Bookings'
 import Workouts, { ExerciseHistory, RoutineEditor, WorkoutDetail } from './pages/Workouts'
+import WeeklySummary from './pages/WeeklySummary'
 import LiveWorkout from './pages/LiveWorkout'
 import Nutrition from './pages/Nutrition'
 import Progress from './pages/progress'
@@ -51,6 +52,7 @@ const ROUTES = [
   ['/routines/new', () => <RoutineEditor />, ['athlete']],
   ['/routines/:id', (p) => <RoutineEditor id={p.id} />, ['athlete']],
   ['/exercises/:id', (p) => <ExerciseHistory id={p.id} />, ['athlete']],
+  ['/summary', () => <WeeklySummary />, ['athlete']],
   ['/nutrition', () => <Nutrition />, ['athlete']],
   ['/progress', () => <Progress />, ['athlete']],
   ['/memberships', () => <Memberships />, ['athlete']],

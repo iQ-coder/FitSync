@@ -24,6 +24,7 @@ use App\Http\Controllers\Api\SlotController;
 use App\Http\Controllers\Api\SupplementController;
 use App\Http\Controllers\Api\TrainerController;
 use App\Http\Controllers\Api\VerificationController;
+use App\Http\Controllers\Api\WeeklySummaryController;
 use App\Http\Controllers\Api\WorkoutCommentController;
 use App\Http\Controllers\Api\WorkoutController;
 use Illuminate\Support\Facades\Route;
@@ -134,6 +135,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::post('/supplements/verify', [SupplementController::class, 'verify'])->middleware('throttle:30,1');
         Route::get('/supplements/scans', [SupplementController::class, 'history']);
         Route::patch('/supplements/scans/{id}', [SupplementController::class, 'saveChecks'])->whereNumber('id');
+
+        Route::get('/weekly-summary', WeeklySummaryController::class);
 
         // Meal tracking
         Route::get('/meal-logs/summary', [MealLogController::class, 'summary']);
