@@ -64,6 +64,8 @@ php artisan storage:link      # serves uploaded progress photos
 php artisan serve             # http://127.0.0.1:8000
 ```
 
+Before a presentation, `php artisan demo:reset` gives the two demo athletes fresh sample workouts, routines, meals and weights, dated up to today, and restores the demo trainer's plan. It deletes whatever was logged on those two accounts and changes nothing else.
+
 Run the reminder scheduler in a second terminal:
 
 ```bash
@@ -109,7 +111,7 @@ VITE_API_URL=https://your-api.example.com/api
 
 ```bash
 cd backend
-php artisan test              # 86 feature tests, in-memory SQLite
+php artisan test              # 87 feature tests, in-memory SQLite
 ```
 
 ## Demo data

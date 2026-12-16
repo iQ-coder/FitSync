@@ -1,7 +1,7 @@
 
 import { usePrefs } from '../lib/prefs'
 
-function NutritionSummary({ calories, goal = 2200 }) {
+function NutritionSummary({ calories, goal }) {
   const { t, number } = usePrefs()
   const remaining = Math.max(goal - calories, 0)
   const percentage = Math.min(Math.round((calories / goal) * 100), 100)

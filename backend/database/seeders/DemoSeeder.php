@@ -7,7 +7,6 @@ use App\Models\Athlete;
 use App\Models\AvailabilitySlot;
 use App\Models\Booking;
 use App\Models\Distributor;
-use App\Models\Exercise;
 use App\Models\Gym;
 use App\Models\GymAttendance;
 use App\Models\GymMembership;
@@ -18,7 +17,6 @@ use App\Models\Nutritionist;
 use App\Models\NutritionPlan;
 use App\Models\Payment;
 use App\Models\ProgressMeasurement;
-use App\Models\ProgressWeight;
 use App\Models\Reminder;
 use App\Models\Review;
 use App\Models\Supplement;
@@ -27,6 +25,7 @@ use App\Models\TrainingPlan;
 use App\Models\User;
 use App\Models\VerificationDocument;
 use App\Models\VerificationRequest;
+use App\Services\DemoActivity;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -263,7 +262,7 @@ class DemoSeeder extends Seeder
         $plan = TrainingPlan::create([
             'athlete_id' => $athlete->athlete_id,
             'trainer_id' => $trainer->trainer_id,
-            'title' => 'Beginner Strength - 3 days/week',
+            'title' => DemoActivity::PLAN,
             'description' => 'Full-body foundation: learn the main lifts, add a little weight every week. Warm up 10 minutes before each session.',
             'duration_weeks' => 8,
             'difficulty' => 'beginner',
@@ -271,38 +270,6 @@ class DemoSeeder extends Seeder
             'start_date' => $today->subDays(14)->toDateString(),
             'end_date' => $today->subDays(14)->addWeeks(8)->subDay()->toDateString(),
         ]);
-
-        $ex = fn (string $name) => Exercise::where('name', $name)->value('exercise_id');
-        $rows = [
-            // Every day of the week has something, so "today" is never empty in a demo.
-            [1, 'Goblet Squat', 3, 12, 90, 16], [1, 'Push-up', 3, 10, 60, null], [1, 'Seated Cable Row', 3, 12, 60, 35],
-            [2, 'Treadmill Run', 1, 20, 0, null], [2, 'Plank', 3, 40, 45, null],
-            [3, 'Romanian Deadlift', 3, 10, 90, 40], [3, 'Overhead Press', 3, 8, 90, 25], [3, 'Lat Pulldown', 3, 12, 60, 40],
-            [4, 'Jump Rope', 5, 60, 30, null], [4, 'Dead Bug', 3, 12, 45, null],
-            [5, 'Barbell Back Squat', 4, 8, 120, 50], [5, 'Barbell Bench Press', 4, 8, 120, 45], [5, 'Barbell Curl', 3, 12, 60, 15],
-            [6, 'Walking Lunge', 3, 12, 60, null], [6, 'Face Pull', 3, 15, 45, 15],
-            [7, 'Stationary Bike Intervals', 1, 8, 0, null],
-        ];
-        foreach ($rows as $i => [$day, $name, $sets, $reps, $rest, $weight]) {
-            $plan->exercises()->create(['exercise_id' => $ex($name), 'day_of_week' => $day, 'sets' => $sets, 'reps' => $reps,
-                'rest_seconds' => $rest, 'target_weight' => $weight, 'sort_order' => $i]);
-        }
-
-        // Logged adherence for the last two weeks (about 80% done).
-        $plan->load('exercises');
-        for ($i = 1; $i <= 13; $i++) {
-            $day = $today->subDays($i);
-            foreach ($plan->exercises->where('day_of_week', $day->dayOfWeekIso) as $pe) {
-                if (rand(1, 10) <= 8) {
-                    $pe->logs()->create(['athlete_id' => $athlete->athlete_id, 'completed_date' => $day->toDateString(), 'is_completed' => true,
-                        'actual_weight' => $pe->target_weight]);
-                }
-            }
-            if ($i % 2) {
-                $athlete->workoutSessions()->create(['training_plan_id' => $plan->training_plan_id, 'session_date' => $day->toDateString(),
-                    'duration_minutes' => rand(40, 75), 'status' => 'completed']);
-            }
-        }
 
         // ----------------------------------------------- supplements & QR
         $trusted = Distributor::create(['name' => 'Levant Nutrition Co.', 'contact_info' => 'Damascus, +963 11 000 0000', 'approval_status' => 'approved']);
@@ -329,7 +296,7 @@ class DemoSeeder extends Seeder
             ?? new NutritionPlan(['athlete_id' => $athlete->athlete_id]);
         $nPlan->fill([
             'nutritionist_id' => $nutritionist->nutritionist_id,
-            'title' => 'Lean Bulk - Month 1',
+            'title' => DemoActivity::NUTRITION_PLAN,
             'description' => 'Small calorie surplus with high protein. Drink 3 litres of water a day.',
             'daily_calories_target' => 2600,
             'macros_target' => ['protein_g' => 160, 'carbs_g' => 320, 'fat_g' => 75],
@@ -361,12 +328,8 @@ class DemoSeeder extends Seeder
             'recurrence' => 'daily', 'supplement_id' => $creatine->supplement_id, 'nutrition_plan_id' => $nPlan->nutrition_plan_id, 'is_active' => true]);
 
         // --------------------------------------------------------- progress
-        $weight = 72.0;
-        for ($w = 8; $w >= 0; $w--) {
-            ProgressWeight::updateOrCreate(['athlete_id' => $athlete->athlete_id, 'date' => $today->subWeeks($w)->toDateString()], ['weight' => round($weight, 1)]);
-            $weight += 0.35;
-        }
-        $athlete->progressGoal()->updateOrCreate(['athlete_id' => $athlete->athlete_id], ['goal_weight' => 78]);
+        // Workouts, routines, meals and weights (same data as "php artisan demo:reset").
+        app(DemoActivity::class)->rebuild();
         foreach ([8, 4, 0] as $i => $w) {
             ProgressMeasurement::updateOrCreate(['athlete_id' => $athlete->athlete_id, 'date' => $today->subWeeks($w)->toDateString()],
                 ['chest' => 96 + $i, 'waist' => 80 + $i * 0.3, 'hips' => 94 + $i * 0.5, 'arm' => 32 + $i * 0.6, 'thigh' => 54 + $i * 0.7]);

@@ -1,27 +1,47 @@
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { usePrefs } from '../lib/prefs'
 
-function HydrationTracker() {
-  const { t, number } = usePrefs()
-  const [water, setWater] = useState(() => {
-    try {
-      const savedWater = localStorage.getItem('fitsync-water')
-      return savedWater !== null ? Number(savedWater) : 1250
-    } catch {
-      return 1250
-    }
-  })
+const GOAL = 2500
+const KEEP_DAYS = 30
 
-  const goal = 2500
+// Water is kept on this device, separately for each account and each day.
+const storageKey = () => `fitsync-water-${localStorage.getItem('fitsync-user-id') || 'guest'}`
+
+function readDays() {
+  try {
+    const days = JSON.parse(localStorage.getItem(storageKey()))
+    return days && typeof days === 'object' ? days : {}
+  } catch {
+    return {}
+  }
+}
+
+function saveDay(date, ml) {
+  try {
+    const days = Object.entries({ ...readDays(), [date]: ml }).sort().slice(-KEEP_DAYS)
+    localStorage.setItem(storageKey(), JSON.stringify(Object.fromEntries(days)))
+    localStorage.removeItem('fitsync-water') // the old single counter that never reset
+  } catch {
+    // Storage is full or blocked: the counter still works until the page closes.
+  }
+}
+
+/** Water for one day (YYYY-MM-DD). Give it key={date} so each day starts from its own value. */
+function HydrationTracker({ date }) {
+  const { t, number } = usePrefs()
+  const [water, setWater] = useState(() => Number(readDays()[date]) || 0)
+
+  const goal = GOAL
   const percentage = Math.min((water / goal) * 100, 100)
 
-  useEffect(() => {
-    localStorage.setItem('fitsync-water', String(water))
-  }, [water])
+  function change(ml) {
+    setWater(ml)
+    saveDay(date, ml)
+  }
 
   function addWater(amount) {
-    setWater((current) => current + amount)
+    change(water + amount)
   }
 
   return (
@@ -63,7 +83,7 @@ function HydrationTracker() {
         <button
           type="button"
           className="water-reset"
-          onClick={() => setWater(0)}
+          onClick={() => change(0)}
         >
           {t('Reset')}
         </button>

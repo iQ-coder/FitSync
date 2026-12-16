@@ -4,28 +4,25 @@ import { usePrefs } from '../lib/prefs'
 const macros = [
   {
     name: 'Protein',
-    goal: 160,
     unit: 'g',
     color: '#E31B23',
     key: 'protein',
   },
   {
     name: 'Carbs',
-    goal: 220,
     unit: 'g',
     color: '#F59E0B',
     key: 'carbs',
   },
   {
     name: 'Fat',
-    goal: 70,
     unit: 'g',
     color: '#3B82F6',
     key: 'fat',
   },
 ]
 
-function MacroProgress({ totals }) {
+function MacroProgress({ totals, goals }) {
   const { t, number } = usePrefs()
   return (
     <section className="macro-section">
@@ -35,7 +32,8 @@ function MacroProgress({ totals }) {
       </div>
 
       <div className="macro-grid">
-        {macros.map((macro) => {
+        {macros.map((item) => {
+          const macro = { ...item, goal: goals[item.key] }
           const consumed = totals[macro.key] || 0
 
           const percentage = Math.min(
