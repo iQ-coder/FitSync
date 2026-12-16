@@ -659,6 +659,11 @@ function RoutineForm({ id, initial }) {
       toast(t('Add at least one exercise.'), 'error')
       return
     }
+    const empty = exercises.find((e) => !e.sets.length)
+    if (empty) {
+      toast(t('{name} has no sets. Add a set or remove the exercise.', { name: t(empty.name) }), 'error')
+      return
+    }
     setBusy(true)
     const payload = {
       title: title.trim(),
