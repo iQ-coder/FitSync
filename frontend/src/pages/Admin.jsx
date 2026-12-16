@@ -276,7 +276,7 @@ export function SupplementRegistry() {
   const distributors = useApi('/admin/distributors')
   const supplements = useApi('/admin/supplements')
   const [dist, setDist] = useState({ name: '', contact_info: '', approval_status: 'approved' })
-  const [supp, setSupp] = useState({ distributor_id: '', name: '', brand: '', category: '', batch_number: '', expiry_date: shiftISO(todayISO(), 365) })
+  const [supp, setSupp] = useState({ distributor_id: '', name: '', brand: '', category: '', batch_number: '', barcode: '', expiry_date: shiftISO(todayISO(), 365) })
   const [qr, setQr] = useState(null)
   const [busy, setBusy] = useState(false)
 
@@ -374,7 +374,7 @@ export function SupplementRegistry() {
               onSubmit={(e) => {
                 e.preventDefault()
                 run(
-                  () => api.post('/admin/supplements', { ...supp, distributor_id: Number(supp.distributor_id), brand: supp.brand || null, category: supp.category || null, batch_number: supp.batch_number || null }),
+                  () => api.post('/admin/supplements', { ...supp, distributor_id: Number(supp.distributor_id), brand: supp.brand || null, category: supp.category || null, batch_number: supp.batch_number || null, barcode: supp.barcode || null }),
                   'Product registered.',
                   (res) => {
                     setQr(res.data.data)
@@ -394,6 +394,7 @@ export function SupplementRegistry() {
               <Field label={t('Brand')}><Input value={supp.brand} onChange={(e) => setSupp({ ...supp, brand: e.target.value })} /></Field>
               <Field label={t('Category')}><Input value={supp.category} onChange={(e) => setSupp({ ...supp, category: e.target.value })} placeholder={t('e.g. protein')} /></Field>
               <Field label={t('Batch')}><Input value={supp.batch_number} onChange={(e) => setSupp({ ...supp, batch_number: e.target.value })} /></Field>
+              <Field label={t('Barcode')}><Input inputMode="numeric" maxLength={20} value={supp.barcode} onChange={(e) => setSupp({ ...supp, barcode: e.target.value })} placeholder={t('Optional')} /></Field>
               <Field label={t('Expiry date')}><Input type="date" value={supp.expiry_date} onChange={(e) => setSupp({ ...supp, expiry_date: e.target.value })} required /></Field>
               <Button type="submit" busy={busy} disabled={!dists.length}>{t('Register')}</Button>
             </form>
@@ -421,7 +422,7 @@ export function SupplementRegistry() {
                       <tr key={s.supplement_id}>
                         <td>
                           <strong>{s.name}</strong>
-                          <div className="muted small">{[s.brand, s.category, s.batch_number].filter(Boolean).join(' · ')}</div>
+                          <div className="muted small">{[s.brand, s.category, s.batch_number, s.barcode].filter(Boolean).join(' · ')}</div>
                         </td>
                         <td>{s.distributor?.name} <StatusBadge status={s.distributor?.approval_status} /></td>
                         <td className="small">

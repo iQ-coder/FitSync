@@ -55,6 +55,14 @@ return [
         'timeout_seconds' => 8,
     ],
 
+    // Supplement barcodes: free public product databases, no key needed.
+    'products' => [
+        'open_food_facts_url' => env('FITSYNC_OPEN_FOOD_FACTS_URL', 'https://world.openfoodfacts.org/api/v2/product'),
+        'pictures_url' => env('FITSYNC_PRODUCT_PICTURES_URL', 'https://openfoodfacts-images.s3.eu-west-3.amazonaws.com/data'),
+        'dsld_url' => env('FITSYNC_DSLD_URL', 'https://api.ods.od.nih.gov/dsld/v9/search-filter'),
+        'timeout_seconds' => 18, // both are asked at the same time
+    ],
+
     'membership_months' => [
         'monthly' => 1,
         'quarterly' => 3,

@@ -5,6 +5,7 @@ import { usePrefs } from '../lib/prefs'
 import { useOnline } from '../lib/hooks'
 import { Link, navigate } from '../lib/router'
 import { Avatar } from './ui'
+import RestAlert from './RestAlert'
 import ErrorBoundary from './ErrorBoundary'
 import { useLiveWorkout } from '../lib/workout'
 import { LiveBanner } from '../pages/Workouts'
@@ -268,6 +269,7 @@ export default function Layout({ path, children }) {
           {/* key: a new page starts with a fresh boundary */}
           <ErrorBoundary key={path}>{children}</ErrorBoundary>
           <LiveWorkoutStrip path={path} />
+          <RestAlert path={path} />
         </main>
       </div>
     </div>

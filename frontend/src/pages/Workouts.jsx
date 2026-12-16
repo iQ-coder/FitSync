@@ -362,6 +362,7 @@ export function LiveBanner({ workout, compact = false }) {
   const [now, setNow] = useState(() => Date.now())
   useInterval(() => setNow(Date.now()), 1000)
   const elapsed = (now - new Date(workout.started_at).getTime()) / 1000
+  const rest = workout.rest ? Math.ceil((workout.rest.ends_at - now) / 1000) : 0
 
   return (
     <Link to="/workouts/live" className={`live-banner ${compact ? 'compact' : ''}`}>
@@ -370,7 +371,7 @@ export function LiveBanner({ workout, compact = false }) {
         <strong>{t('Workout in progress')}</strong>
         {!compact && <span className="muted small"> · {workout.title}</span>}
       </span>
-      <span className="mono">{clock(elapsed)}</span>
+      <span className="mono">{rest > 0 ? `${t('Rest')} ${clock(Math.min(rest, workout.rest.total))}` : clock(elapsed)}</span>
       <span className="live-resume">{t('Resume')} ›</span>
     </Link>
   )

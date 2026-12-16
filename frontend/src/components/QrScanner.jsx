@@ -1,22 +1,25 @@
-import { useEffect, useId, useRef, useState } from 'react'
-import { Html5Qrcode } from 'html5-qrcode'
+import { useEffect, useRef, useState } from 'react'
+import { loadReader, readCode, readFrame } from '../lib/readCode'
 import { usePrefs } from '../lib/prefs'
 import { Button, Field, Input } from './ui'
 
 /**
  * Camera QR scanner with two fallbacks: scanning a photo of the code and
  * typing the code by hand. Calls onScan(text) once per distinct code.
+ * barcodes: also read shop barcodes (EAN / UPC).
  */
-export default function QrScanner({ onScan, busy, placeholder, continuous = false }) {
+export default function QrScanner({ onScan, busy, placeholder, continuous = false, barcodes = false }) {
   const { t } = usePrefs()
-  const id = `qr-${useId().replace(/:/g, '')}`
-  const scanner = useRef(null)
+  const video = useRef(null)
   const last = useRef({ text: null, at: 0 })
   const [running, setRunning] = useState(false)
   const [error, setError] = useState(null)
+  const [reading, setReading] = useState(false)
   const [manual, setManual] = useState('')
   const onScanRef = useRef(onScan)
-  onScanRef.current = onScan
+  useEffect(() => {
+    onScanRef.current = onScan
+  })
 
   const handle = (text) => {
     const now = Date.now()
@@ -26,71 +29,103 @@ export default function QrScanner({ onScan, busy, placeholder, continuous = fals
     onScanRef.current(text)
   }
 
-  const stop = async () => {
-    try {
-      if (scanner.current?.isScanning) await scanner.current.stop()
-    } catch {
-      // Already stopped.
-    }
-    setRunning(false)
-  }
+  // The camera runs while `running` is true; leaving the page or stopping turns it off.
+  useEffect(() => {
+    if (!running) return undefined
+    let stream = null
+    let timer = null
+    let ended = false
 
-  const start = async () => {
-    setError(null)
-    try {
-      scanner.current ||= new Html5Qrcode(id, { verbose: false })
-      await scanner.current.start(
-        { facingMode: 'environment' },
-        { fps: 10, qrbox: { width: 230, height: 230 } },
-        (text) => {
-          handle(text)
-          if (!continuous) stop()
-        },
-        () => {}
-      )
-      setRunning(true)
-    } catch {
-      setError(t('Camera is not available. Allow camera access, upload a photo of the code, or type it below.'))
-      setRunning(false)
+    const look = async () => {
+      let text = null
+      try {
+        text = await readFrame(video.current, { barcodes })
+      } catch {
+        // A frame that cannot be read is skipped.
+      }
+      if (ended) return
+      if (text) {
+        handle(text)
+        if (!continuous) {
+          setRunning(false)
+          return
+        }
+      }
+      timer = setTimeout(look, 150)
     }
-  }
 
-  useEffect(
-    () => () => {
-      if (scanner.current?.isScanning) scanner.current.stop().catch(() => {})
-    },
-    []
-  )
+    const begin = async () => {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } } })
+        if (ended) return
+        video.current.srcObject = stream
+        await video.current.play()
+        await loadReader()
+        if (!ended) look()
+      } catch {
+        if (ended) return
+        setError(t('Camera is not available. Allow camera access, upload a photo of the code, or type it below.'))
+        setRunning(false)
+      } finally {
+        if (ended) stream?.getTracks().forEach((track) => track.stop())
+      }
+    }
+    begin()
+
+    return () => {
+      ended = true
+      clearTimeout(timer)
+      stream?.getTracks().forEach((track) => track.stop())
+    }
+  }, [running, continuous, barcodes, t])
 
   const fromFile = async (e) => {
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
     setError(null)
+    setReading(true)
+    setRunning(false)
     try {
-      await stop()
-      scanner.current ||= new Html5Qrcode(id, { verbose: false })
-      const text = await scanner.current.scanFile(file, false)
-      handle(text)
+      const text = await readCode(file, { barcodes })
+      if (text) {
+        last.current = { text: null, at: 0 }
+        handle(text)
+      } else {
+        setError(barcodes ? t('No barcode or QR code was found. Take the photo close to the barcode, in good light and without glare.') : t('No QR code was found in this image.'))
+      }
     } catch {
-      setError(t('No QR code was found in this image.'))
+      setError(t('This photo could not be read. Try another one.'))
+    } finally {
+      setReading(false)
     }
   }
 
   return (
     <div className="scanner">
-      <div id={id} className={`scanner-view ${running ? 'on' : ''}`} />
-      {!running && <div className="scanner-placeholder">⌗</div>}
+      {running ? <video ref={video} className="scanner-view" muted playsInline /> : <div className="scanner-placeholder">⌗</div>}
       <div className="row gap-sm wrap center-row">
         {running ? (
-          <Button variant="ghost" onClick={stop}>
+          <Button variant="ghost" onClick={() => setRunning(false)}>
             {t('Stop camera')}
           </Button>
         ) : (
-          <Button onClick={start}>📷 {t('Scan with camera')}</Button>
+          <Button
+            onClick={() => {
+              setError(null)
+              last.current = { text: null, at: 0 }
+              setRunning(true)
+            }}
+          >📷 {t('Scan with camera')}</Button>
+        )}
+        {barcodes && (
+          <label className="btn btn-ghost">
+            {reading ? t('Reading...') : t('Take a photo')}
+            <input type="file" accept="image/*" capture="environment" hidden disabled={reading} onChange={fromFile} />
+          </label>
         )}
         <label className="btn btn-subtle">
-          🖼 {t('Scan a photo')}
+          🖼 {barcodes ? t('Choose a photo') : t('Scan a photo')}
           <input type="file" accept="image/*" hidden onChange={fromFile} />
         </label>
       </div>

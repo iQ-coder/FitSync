@@ -75,3 +75,28 @@ export function useInterval(fn, ms) {
     return () => clearInterval(id)
   }, [ms])
 }
+
+/** Keeps the screen on while `on` is true, where the browser allows it (https or localhost). */
+export function useWakeLock(on) {
+  useEffect(() => {
+    if (!on || !navigator.wakeLock) return undefined
+    let lock = null
+    let ended = false
+    const request = async () => {
+      if (document.hidden) return
+      try {
+        lock = await navigator.wakeLock.request('screen')
+        if (ended) lock.release().catch(() => {})
+      } catch {
+        /* low battery or not allowed */
+      }
+    }
+    request()
+    document.addEventListener('visibilitychange', request) // the lock is lost when the app is hidden
+    return () => {
+      ended = true
+      document.removeEventListener('visibilitychange', request)
+      lock?.release().catch(() => {})
+    }
+  }, [on])
+}

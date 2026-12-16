@@ -131,6 +131,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
 
         Route::post('/supplements/verify', [SupplementController::class, 'verify'])->middleware('throttle:30,1');
         Route::get('/supplements/scans', [SupplementController::class, 'history']);
+        Route::patch('/supplements/scans/{id}', [SupplementController::class, 'saveChecks'])->whereNumber('id');
 
         // Meal tracking
         Route::get('/meal-logs/summary', [MealLogController::class, 'summary']);

@@ -254,29 +254,3 @@ export function toPayload(workout) {
     })),
   }
 }
-
-/** Short beep + vibration when the rest timer ends. */
-export function restDoneSignal() {
-  try {
-    navigator.vibrate?.([200, 100, 200])
-    const Ctx = window.AudioContext || window.webkitAudioContext
-    if (!Ctx) return
-    const ctx = new Ctx()
-    const beep = (at) => {
-      const o = ctx.createOscillator()
-      const g = ctx.createGain()
-      o.frequency.value = 880
-      g.gain.setValueAtTime(0.0001, ctx.currentTime + at)
-      g.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + at + 0.02)
-      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + at + 0.25)
-      o.connect(g).connect(ctx.destination)
-      o.start(ctx.currentTime + at)
-      o.stop(ctx.currentTime + at + 0.3)
-    }
-    beep(0)
-    beep(0.35)
-    setTimeout(() => ctx.close(), 1200)
-  } catch {
-    /* sound is optional */
-  }
-}
