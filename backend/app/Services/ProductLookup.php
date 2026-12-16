@@ -61,6 +61,49 @@ class ProductLookup
         return null;
     }
 
+    /**
+     * Nutrition per 100 g (or 100 ml) of a packaged food, from Open Food Facts.
+     *
+     * @return array|null|false food fields (calories null when the label data is missing), null when unknown, false when unreachable
+     */
+    public function food(string $barcode): array|null|false
+    {
+        try {
+            $res = $this->prepare(Http::withHeaders([]))->get(config('fitsync.products.open_food_facts_url')."/{$barcode}", [
+                'fields' => 'product_name,brands,nutriments,serving_quantity',
+            ]);
+            $p = $res->status() === 404 ? [] : ($res->throw()->json('product') ?? []);
+        } catch (Throwable $e) {
+            Log::info('Food lookup failed: '.$e->getMessage());
+
+            return false;
+        }
+
+        if (! $name = $this->text($p['product_name'] ?? null, 110)) {
+            return null;
+        }
+
+        $number = fn (string $key, float $max) => is_numeric($v = $p['nutriments'][$key] ?? null) && $v >= 0 && $v <= $max ? round((float) $v, 2) : null;
+        $values = [
+            'calories_per_100g' => $number('energy-kcal_100g', 900) ?? (($kj = $number('energy_100g', 3766)) === null ? null : round($kj / 4.184, 2)),
+            'protein_per_100g' => $number('proteins_100g', 100),
+            'carbs_per_100g' => $number('carbohydrates_100g', 100),
+            'fat_per_100g' => $number('fat_100g', 100),
+        ];
+        // Anyone can edit that database: half-filled or impossible values are not used.
+        if (in_array(null, $values, true) || $values['protein_per_100g'] + $values['carbs_per_100g'] + $values['fat_per_100g'] > 101) {
+            $values = array_fill_keys(array_keys($values), null);
+        }
+        $serving = is_numeric($p['serving_quantity'] ?? null) ? (float) $p['serving_quantity'] : 0;
+
+        return [
+            'name' => $name,
+            'brand' => $this->text(explode(',', (string) ($p['brands'] ?? ''))[0], 60),
+            'serving_unit' => $serving > 0 && $serving <= 1000 ? 'serving' : null,
+            'unit_grams' => $serving > 0 && $serving <= 1000 ? round($serving, 2) : null,
+        ] + $values;
+    }
+
     private function prepare($request)
     {
         $seconds = (int) config('fitsync.products.timeout_seconds');

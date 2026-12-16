@@ -146,7 +146,7 @@ function MealTracking() {
   // الأخطاء تُرمى للمودال ليعرضها للمستخدم.
   async function handleAddFood(mealName, food) {
     await api.post('/meal-logs', {
-      name: food.name,
+      food_id: food.food_id,
       serving: food.serving,
       meal_type: typeOf(mealName),
       consumed_at: consumedAtFor(selectedDate),
@@ -160,7 +160,7 @@ function MealTracking() {
     if (!current) return
 
     await api.patch(`/meal-logs/${current.id}`, {
-      name: updatedFood.name,
+      food_id: updatedFood.food_id,
       serving: updatedFood.serving,
       meal_type: typeOf(mealName),
     })

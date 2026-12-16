@@ -29,6 +29,12 @@ class Barcode
         return (10 - $sum % 10) % 10 === (int) substr($code, -1) ? $code : null;
     }
 
+    /** Numbers shops print themselves (weighed cheese, bakery...): every shop reuses them, so they identify nothing. */
+    public static function isShopOwn(string $code): bool
+    {
+        return (bool) preg_match(strlen($code) === 8 ? '/^[02]/' : '/^(2|02|04)/', $code);
+    }
+
     private static function digits(string $raw): string
     {
         return preg_replace('/[\s-]+/', '', $raw) ?? '';

@@ -5,6 +5,7 @@
 
 // English unit => [[one, two, 3-10] shown in Arabic, what people may type]
 const UNITS = {
+  serving: [['حصة', 'حصتان', 'حصص'], /حص(?:تان|تين|ة|ه|ص)/],
   egg: [['بيضة', 'بيضتان', 'بيضات'], /بيض(?:تان|تين|ات|ة|ه)?/],
   'rice cake': [['كعكة أرز', 'كعكتا أرز', 'كعكات أرز'], /كعك(?:تا|ات|ة|ه)? (?:ال)?[أا]رز/],
   cake: [['كعكة', 'كعكتان', 'كعكات'], /كعك(?:تان|تين|ات|ة|ه)?/],
@@ -20,6 +21,8 @@ const DUAL = /(?:تان|تين|تا [أا]رز|كيسا [إا]ندومي|كوب�
 
 const WEIGHT = [
   ['kg', 'كيلو ?غرام|كيلو ?جرام|كيلو|كغم|كغ'],
+  ['ml', 'ميليلتر|مليلتر|ملليلتر|ميللتر|مل'],
+  ['l', 'ليترات|ليتر|لترات|لتر'],
   ['g', 'غرامات|غرام|جرامات|جرام|غم|غ|جم'],
 ]
 
@@ -36,7 +39,7 @@ export function unitText(unit, lang) {
 /** Stored serving ("3 eggs", "200g") for display. */
 export function servingText(serving, lang) {
   if (!serving || lang !== 'ar') return serving || ''
-  const text = serving.replace(/(\d)\s*kg\b/gi, '$1 كغ').replace(/(\d)\s*(?:grams?|gr|g)\b/gi, '$1 غ')
+  const text = serving.replace(/(\d)\s*kg\b/gi, '$1 كغ').replace(/(\d)\s*ml\b/gi, '$1 مل').replace(/(\d)\s*l\b/gi, '$1 لتر').replace(/(\d)\s*(?:grams?|gr|g)\b/gi, '$1 غ')
   const count = Number(text.match(/\d+(?:\.\d+)?/)?.[0] ?? 1)
   for (const [unit, [[one, two, few]]] of Object.entries(UNITS)) {
     const pattern = new RegExp(`(?:\\d+\\s*)?\\b${unit}(?:es|s)?\\b`, 'i')

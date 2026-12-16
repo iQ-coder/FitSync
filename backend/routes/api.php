@@ -141,6 +141,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::post('/meal-logs', [MealLogController::class, 'store']);
         Route::patch('/meal-logs/{id}', [MealLogController::class, 'update'])->whereNumber('id');
         Route::delete('/meal-logs/{id}', [MealLogController::class, 'destroy'])->whereNumber('id');
+        Route::post('/foods/barcode', [FoodController::class, 'barcode'])->middleware('throttle:30,1');
+        Route::post('/foods/custom', [FoodController::class, 'storeCustom'])->middleware('throttle:30,1');
         Route::get('/planned-meals', [MealLogController::class, 'plannedMeals']);
 
         // Progress
