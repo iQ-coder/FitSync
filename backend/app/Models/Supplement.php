@@ -12,7 +12,7 @@ class Supplement extends Model
 
     protected $fillable = [
         'distributor_id', 'registered_by_user_id', 'name', 'brand', 'category',
-        'batch_number', 'qr_code', 'expiry_date',
+        'batch_number', 'qr_code', 'barcode', 'expiry_date',
     ];
 
     protected $casts = ['expiry_date' => 'date:Y-m-d'];
@@ -45,6 +45,7 @@ class Supplement extends Model
 
         if ($withCode) {
             $data['qr_code'] = $this->qr_code;
+            $data['barcode'] = $this->barcode;
         }
 
         return $data;

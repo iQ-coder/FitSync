@@ -5,6 +5,7 @@ import { REST_OPTIONS, clock, newSet, num, parseClock, setBadges, setLabel } fro
 import { applyHint, hasOpenSets, hintApplied } from '../lib/weightHint'
 import { ExerciseGuideButton } from './ExerciseGuide'
 import { label } from './ExercisePicker'
+import PlateCalculator from './PlateCalculator'
 
 /** Column headings per tracking type. */
 const COLUMNS = {
@@ -148,6 +149,7 @@ export default function ExerciseBlock({
             ))}
           </select>
         </label>
+        {ex.equipment === 'barbell' && <PlateCalculator sets={ex.sets} />}
       </div>
 
       {hint && hasOpenSets(ex.sets) && (

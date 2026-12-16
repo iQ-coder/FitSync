@@ -1731,12 +1731,8 @@ textarea.input {
   max-width: 420px;
   margin: 0 auto;
   border-radius: 14px;
-  overflow: hidden;
-  display: none;
-}
-
-.scanner-view.on {
   display: block;
+  background: #000;
 }
 
 .scanner-placeholder {
@@ -3283,4 +3279,160 @@ textarea.input {
 
 .streak-row p {
   flex: 1 1 150px;
+}
+
+/* Rest is over */
+.rest-alert {
+  position: fixed;
+  top: 76px;
+  inset-inline: 0;
+  margin-inline: auto;
+  width: min(520px, calc(100% - 24px));
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #15713d;
+  color: #fff;
+  box-shadow: var(--shadow);
+  animation: rest-alert-in 0.25s ease-out;
+}
+
+@keyframes rest-alert-in {
+  from {
+    transform: translateY(-16px);
+    opacity: 0;
+  }
+}
+
+.rest-alert .grow {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rest-alert strong {
+  font-size: 17px;
+}
+
+.rest-alert button {
+  border: none;
+  border-radius: 8px;
+  padding: 10px 14px;
+  background: #fff;
+  color: #111;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Plate calculator */
+.bar-picture {
+  display: flex;
+  align-items: center;
+  height: 130px;
+  overflow-x: auto;
+}
+
+.bar-picture > span {
+  flex-shrink: 0;
+}
+
+.bar-shaft {
+  width: 60px;
+  height: 8px;
+  background: #9a9aa3;
+}
+
+.bar-collar {
+  width: 8px;
+  height: 28px;
+  border-radius: 2px;
+  background: #b9b9c2;
+}
+
+.bar-end {
+  width: 44px;
+  height: 14px;
+  border-radius: 0 3px 3px 0;
+  background: #b9b9c2;
+}
+
+.bar-plate {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 120px;
+  margin-inline-start: 2px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 800;
+  background: #c8202b;
+  color: #fff;
+}
+
+.bar-plate[data-kg='20'] {
+  background: #1f5fbf;
+}
+
+.bar-plate[data-kg='15'] {
+  background: #f2c230;
+  color: #111;
+  height: 108px;
+}
+
+.bar-plate[data-kg='10'] {
+  background: #1f7a45;
+  height: 92px;
+}
+
+.bar-plate[data-kg='5'] {
+  background: #f1f1f4;
+  color: #111;
+  height: 72px;
+}
+
+.bar-plate[data-kg='2.5'] {
+  background: #55555f;
+  height: 56px;
+}
+
+.bar-plate[data-kg='1.25'] {
+  background: #6a6a75;
+  height: 46px;
+  font-size: 11px;
+}
+
+/* Supplement found by its barcode */
+.found-product {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+
+.found-product img {
+  width: 110px;
+  height: 130px;
+  object-fit: contain;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.found-product > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.package-checks fieldset {
+  border: none;
+  margin: 0;
+  padding: 0;
+}
+
+.package-checks legend {
+  padding: 0 0 6px;
 }

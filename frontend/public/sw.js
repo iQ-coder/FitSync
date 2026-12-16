@@ -56,3 +56,16 @@ self.addEventListener('fetch', (event) => {
     )
   )
 })
+
+// Rest-timer notification tapped: go back to the workout.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const url = new URL(`./#${event.notification.data?.path || '/'}`, self.registration.scope).href
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window' }).then(async (list) => {
+      if (!list.length) return self.clients.openWindow(url)
+      const client = await list[0].focus()
+      return client.navigate(url)
+    })
+  )
+})

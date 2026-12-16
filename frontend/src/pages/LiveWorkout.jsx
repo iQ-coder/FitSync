@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import api, { errorMessage } from '../services/api'
-import { useApi, useInterval } from '../lib/hooks'
+import { useApi, useInterval, useWakeLock } from '../lib/hooks'
+import { prepareAlerts, setSoundOn, soundOn } from '../lib/restTimer'
 import { todayISO, usePrefs } from '../lib/prefs'
 import { weightHint } from '../lib/weightHint'
 import { useNotify } from '../lib/notify'
@@ -14,7 +15,6 @@ import {
   clock,
   liveMuscles,
   newExercise,
-  restDoneSignal,
   toPayload,
   totals,
   updateLiveWorkout,
@@ -89,18 +89,18 @@ export default function LiveWorkout() {
   const ids = workout ? [...new Set(workout.exercises.map((e) => e.exercise_id))].join(',') : ''
   const previous = useApi(ids ? '/workouts/previous' : null, ids ? { exercise_ids: ids } : undefined)
 
-  // Rest timer: ends_at is stored with the workout, so it survives a refresh.
+  useWakeLock(Boolean(workout))
+
+  // Rest timer: ends_at is stored with the workout, so it survives a refresh. RestAlert ends it.
   const rest = workout?.rest
   const restLeft = rest ? Math.min(rest.total, Math.ceil((rest.ends_at - now) / 1000)) : 0
-  useEffect(() => {
-    if (!rest || restLeft > 0) return
-    updateLiveWorkout((w) => ({ ...w, rest: null }))
-    restDoneSignal()
-    toast(t('Rest is over. Next set!'))
-    if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
-      new Notification('FitSync', { body: t('Rest is over. Next set!') })
-    }
-  }, [rest, restLeft, t, toast])
+  const [sound, setSound] = useState(soundOn)
+  const toggleSound = () => {
+    setSoundOn(!sound)
+    setSound(!sound)
+    prepareAlerts()
+    updateLiveWorkout((w) => (w.rest ? { ...w, rest: { ...w.rest, muted: sound } } : w)) // books or cancels the beeps
+  }
 
   if (!workout) {
     return (
@@ -126,8 +126,8 @@ export default function LiveWorkout() {
     const list = workout.exercises
     const i = list.findIndex((e) => e.key === ex.key)
     if (ex.superset_group && list[i + 1]?.superset_group === ex.superset_group) return
-    if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {})
-    updateLiveWorkout((w) => ({ ...w, rest: { ends_at: Date.now() + ex.rest_seconds * 1000, total: ex.rest_seconds } }))
+    prepareAlerts()
+    updateLiveWorkout((w) => ({ ...w, rest: { key: ex.key, ends_at: Date.now() + ex.rest_seconds * 1000, total: ex.rest_seconds, muted: !sound } }))
   }
 
   const adjustRest = (delta) =>
@@ -248,6 +248,9 @@ export default function LiveWorkout() {
           </button>
           <button type="button" onClick={() => adjustRest(15)}>
             +15
+          </button>
+          <button type="button" onClick={toggleSound} aria-pressed={sound} aria-label={t('Sound')} title={t('Sound')}>
+            {sound ? '🔊' : '🔇'}
           </button>
           <button type="button" className="rest-skip" onClick={() => updateLiveWorkout((w) => ({ ...w, rest: null }))}>
             {t('Skip')}

@@ -2,11 +2,18 @@ import { useState } from 'react'
 import api, { errorMessage } from '../services/api'
 import { useApi } from '../lib/hooks'
 import { usePrefs } from '../lib/prefs'
+import PackageChecks from '../components/PackageChecks'
 import QrScanner from '../components/QrScanner'
-import { Alert, Card, Empty, ErrorBox, Page, StatusBadge } from '../components/ui'
+import { Alert, Card, Empty, ErrorBox, Loader, Page, StatusBadge } from '../components/ui'
 
-const RESULT_TONE = { authentic: 'success', expired: 'error', unverified_distributor: 'warning', unknown: 'error' }
-const RESULT_ICON = { authentic: '✓', expired: '⚠', unverified_distributor: '⚠', unknown: '✕' }
+const RESULT_TONE = { identified: 'info', unavailable: 'warning', authentic: 'success', expired: 'error', unverified_distributor: 'warning', unknown: 'error' }
+const RESULT_ICON = { identified: '⌕', unavailable: '⚠', authentic: '✓', expired: '⚠', unverified_distributor: '⚠', unknown: '✕' }
+
+/** Tries each address in turn; shows nothing when none of them works. */
+function ProductPicture({ urls, name }) {
+  const [i, setI] = useState(0)
+  return urls[i] ? <img key={urls[i]} src={urls[i]} alt={name} onError={() => setI(i + 1)} /> : null
+}
 
 export default function Supplements() {
   const { t, date, dateTime } = usePrefs()
@@ -18,8 +25,9 @@ export default function Supplements() {
   const verify = async (code) => {
     setBusy(true)
     setError(null)
+    setResult(null)
     try {
-      const res = await api.post('/supplements/verify', { code })
+      const res = await api.post('/supplements/verify', { code }, { timeout: 40000 })
       setResult(res.data)
       history.reload()
     } catch (e) {
@@ -30,16 +38,20 @@ export default function Supplements() {
   }
 
   const s = result?.supplement
+  const p = result?.product
 
   return (
-    <Page eyebrow={t('SAFETY FIRST')} title={t('Supplement Check')} subtitle={t('Scan the QR code on the package to check it is authentic, in date and from a verified distributor.')}>
+    <Page eyebrow={t('SAFETY FIRST')} title={t('Supplement Check')} subtitle={t('Take a photo of the barcode, or scan the FitSync QR code, to check a supplement before you use it.')}>
       <div className="grid grid-2">
         <Card title={t('Scan a product')}>
-          <QrScanner onScan={verify} busy={busy} placeholder="FS-SUP-XXXXXXXXXXXXXXXX" />
+          <QrScanner onScan={verify} busy={busy} barcodes placeholder={t('Barcode number or FS-SUP code')} />
+          <p className="muted small m0">{t('Photos are read on your device and are not uploaded. Only the barcode number is looked up.')}</p>
           <ErrorBox message={error} />
         </Card>
         <Card title={t('Result')}>
-          {!result ? (
+          {busy ? (
+            <Loader label={t('Looking up the product...')} />
+          ) : !result ? (
             <Empty icon="⌗" title={t('No scan yet')} text={t('The verification result will appear here.')} />
           ) : (
             <div className="stack">
@@ -48,6 +60,31 @@ export default function Supplements() {
                   {RESULT_ICON[result.result]} {t(result.message)}
                 </strong>
               </Alert>
+              {p && (
+                <>
+                  <div className="found-product">
+                    <ProductPicture key={p.barcode} urls={p.image_urls} name={p.name} />
+                    <div>
+                      <strong>{p.name}</strong>
+                      {p.brand && <span>{p.brand}</span>}
+                      {p.quantity && <span>{p.quantity}</span>}
+                      <span className="muted small mono">{p.barcode}</span>
+                      <span className="muted small">
+                        {t('Source')}: {p.source_url ? <a href={p.source_url} target="_blank" rel="noreferrer">{p.source}</a> : p.source}
+                      </span>
+                    </div>
+                  </div>
+                  {p.off_market && <Alert tone="warning">{t('This product is listed as no longer sold. Be careful with new stock of it.')}</Alert>}
+                  {result.sellers.length > 0 && <Alert tone="success">{t('Verified distributors of this product: {names}', { names: result.sellers.join(t(', ')) })}</Alert>}
+                  {p.ingredients && (
+                    <details>
+                      <summary className="muted small">{t('Ingredients')}</summary>
+                      <p className="small">{p.ingredients}</p>
+                    </details>
+                  )}
+                  <PackageChecks key={result.scan_id} scanId={result.scan_id} onSaved={history.reload} />
+                </>
+              )}
               {s && (
                 <table className="table">
                   <tbody>
@@ -87,7 +124,10 @@ export default function Supplements() {
                 {history.data.data.map((h) => (
                   <tr key={h.scan_id}>
                     <td>{dateTime(h.scan_date)}</td>
-                    <td>{h.supplement?.name || '—'}</td>
+                    <td>
+                      {h.product_name || '—'}
+                      {h.product_brand && <div className="muted small">{h.product_brand}</div>}
+                    </td>
                     <td className="mono small">{h.scanned_code}</td>
                     <td><StatusBadge status={h.verification_result} /></td>
                   </tr>
