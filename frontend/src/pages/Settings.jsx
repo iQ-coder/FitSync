@@ -2,6 +2,7 @@ import { useState } from 'react'
 import api, { errorMessage, fieldErrors } from '../services/api'
 import { useAuth } from '../lib/auth'
 import { useApi } from '../lib/hooks'
+import { useInstall } from '../lib/install'
 import { useNotify } from '../lib/notify'
 import { todayISO, usePrefs } from '../lib/prefs'
 import { PasswordRules } from './Auth'
@@ -212,6 +213,7 @@ function PasswordForm() {
 
 function Appearance() {
   const { t, theme, setTheme, lang, setLang } = usePrefs()
+  const { state: installState, install } = useInstall()
   const [perm, setPerm] = useState(() => ('Notification' in window ? Notification.permission : 'unsupported'))
   return (
     <Card title={t('Appearance & notifications')}>
@@ -242,6 +244,20 @@ function Appearance() {
             <span className="muted small">{t(perm === 'denied' ? 'Blocked in browser settings' : 'Not supported')}</span>
           )}
         </div>
+        <div className="row between">
+          <span>{t('Install the app')}</span>
+          {installState === 'installed' ? (
+            <StatusBadge status="installed" />
+          ) : (
+            installState === 'ready' && (
+              <Button size="sm" variant="ghost" onClick={install}>
+                {t('Install')}
+              </Button>
+            )
+          )}
+        </div>
+        {installState === 'ios' && <p className="muted small m0">{t('In Safari, tap the Share button, then "Add to Home Screen".')}</p>}
+        {installState === 'unavailable' && <p className="muted small m0">{t('Open the browser menu and choose "Install app" or "Add to Home screen".')}</p>}
       </div>
     </Card>
   )

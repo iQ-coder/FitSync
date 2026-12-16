@@ -94,6 +94,12 @@ class User extends Authenticatable
         return in_array($this->role, $roles, true);
     }
 
+    /** On the public demo site everybody shares these accounts, so nobody may lock the others out. */
+    public function isSharedDemoAccount(): bool
+    {
+        return app()->environment('demo') && preg_match('/@(example|fitsync)\.test$/', (string) $this->email) === 1;
+    }
+
     public function isProvider(): bool
     {
         return $this->hasRole(...self::PROVIDER_ROLES);

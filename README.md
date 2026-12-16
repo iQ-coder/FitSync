@@ -108,6 +108,18 @@ VITE_API_URL=https://your-api.example.com/api
 
 `npm run build` produces a static site in `frontend/dist`. Its service worker caches the app shell, so it keeps working offline.
 
+## Online demo
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/iQ-coder/FitSync)
+
+The `Dockerfile` packs the app and the API into one container on one https address, and `render.yaml` sets it up on Render's free plan (no payment card). What to expect:
+
+- It runs with `APP_ENV=demo`: sample data dated today, login codes shown on the screen instead of emailed, and shared demo accounts whose password cannot be changed. **Do not put real personal data on it.**
+- Everything visitors add is erased when the free server sleeps (after 15 minutes without visits) and every night. Waking up takes a minute or more, so open the site before a presentation.
+- `bash deploy/check.sh https://your-site.onrender.com` checks the site and signs in with every role.
+
+On a phone, use **Settings > Install the app** to put FitSync on the home screen.
+
 ### Tests
 
 ```bash

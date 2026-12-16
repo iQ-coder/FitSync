@@ -13,7 +13,7 @@ class ResetDemo extends Command
 
     public function handle(DemoActivity $demo): int
     {
-        if (! app()->environment('local', 'testing')) {
+        if (! app()->environment('local', 'testing', 'demo')) {
             $this->error('Demo data is restricted to local/testing.');
 
             return self::FAILURE;

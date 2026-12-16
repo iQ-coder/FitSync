@@ -186,10 +186,10 @@ class AuthController extends Controller
         ] + $this->devCode($code), $status);
     }
 
-    /** Local/testing only: lets the demo run without a mail server. */
+    /** Local, testing and demo only (after the password step): lets the demo run without a mail server. */
     private function devCode(string $code): array
     {
-        return config('fitsync.otp.expose_in_response') && app()->environment('local', 'testing')
+        return config('fitsync.otp.expose_in_response') && app()->environment('local', 'testing', 'demo')
             ? ['dev_code' => $code]
             : [];
     }

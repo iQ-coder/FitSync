@@ -48,6 +48,10 @@ class AdminController extends Controller
             return response()->json(['message' => 'You cannot deactivate your own account.'], 409);
         }
 
+        if ($user->isSharedDemoAccount()) {
+            return response()->json(['message' => 'This is a shared demo account, so this is switched off.'], 403);
+        }
+
         $user->forceFill(['is_active' => $data['is_active']])->save();
 
         if (! $data['is_active']) {
@@ -85,6 +89,10 @@ class AdminController extends Controller
             Notifier::send($req->user_id, 'Deletion request', 'Your account deletion request was declined. Contact support for details.');
 
             return response()->json(['message' => 'Request rejected.', 'data' => $req->fresh('user')]);
+        }
+
+        if ($req->user->isSharedDemoAccount()) {
+            return response()->json(['message' => 'This is a shared demo account, so this is switched off.'], 403);
         }
 
         DB::transaction(function () use ($req) {

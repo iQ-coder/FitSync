@@ -3436,3 +3436,13 @@ textarea.input {
 .package-checks legend {
   padding: 0 0 6px;
 }
+
+.nav-install {
+  width: 100%;
+  border-block: none;
+  border-inline-end: none;
+  background: none;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}

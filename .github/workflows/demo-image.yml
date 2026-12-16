@@ -1,0 +1,22 @@
+name: Demo image
+on:
+  push:
+    branches: [main, 'feature/**']
+permissions:
+  contents: read
+jobs:
+  build-and-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t fitsync .
+      - name: Start it with the size of the free plan
+        run: |
+          docker run -d --name app --memory 512m --cpus 0.5 -p 8080:8080 fitsync
+          for i in $(seq 90); do curl -sf localhost:8080/up >/dev/null && break; sleep 2; done
+          docker logs app 2>&1 | tail -20
+      - name: Check the app, the login and the sample data
+        run: bash deploy/check.sh http://localhost:8080
+      - if: always()
+        run: docker stats --no-stream app; docker logs app 2>&1 | tail -60
