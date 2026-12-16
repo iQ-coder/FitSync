@@ -77,6 +77,11 @@ class Athlete extends Model
         return $this->hasMany(WorkoutSession::class, 'athlete_id', 'athlete_id');
     }
 
+    public function waterLogs(): HasMany
+    {
+        return $this->hasMany(WaterLog::class, 'athlete_id', 'athlete_id');
+    }
+
     public function weeklyGoals(): HasMany
     {
         return $this->hasMany(WeeklyGoal::class, 'athlete_id', 'athlete_id');

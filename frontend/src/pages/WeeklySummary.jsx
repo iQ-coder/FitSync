@@ -74,6 +74,12 @@ export default function WeeklySummary() {
               hint={now.weight === null ? t('No weigh-in this week') : now.weight_change === null ? '' : t('{v} kg since the last weigh-in', { v: signed(now.weight_change, 1) })}
             />
           </Grid>
+          <Card title={t('Water per day')}>
+            <p className="m0">
+              <strong>{now.avg_water_ml === null ? t('No water logged') : `${number(now.avg_water_ml)} ${t('ml')}`}</strong>
+              {before.avg_water_ml !== null && <span className="muted small"> · {lastWeek(`${number(before.avg_water_ml)} ${t('ml')}`)}</span>}
+            </p>
+          </Card>
           {now.food_days > 0 && <p className="muted small m0">{t('Calories and protein are averages of the finished days with logged meals: {n}.', { n: now.food_days })}</p>}
 
           <Card title={`🏆 ${t('New personal records')}`}>

@@ -113,6 +113,7 @@ class DemoActivity
                 $count += $this->workouts($omar, self::OMAR, [1, 3, 5], 18, 10, true);
                 $this->weeklyGoal($omar, 3);
                 $this->meals($omar);
+                $this->water($omar);
                 $this->weights($omar, 72.0, 0.35, 78);
             }
             if ($lina) {
@@ -138,6 +139,7 @@ class DemoActivity
         TrainingLog::where('athlete_id', $athlete->athlete_id)->delete();
         $athlete->mealLogs()->delete();
         $athlete->weeklyGoals()->delete();
+        $athlete->waterLogs()->delete();
         ProgressWeight::where('athlete_id', $athlete->athlete_id)->delete();
     }
 
@@ -304,6 +306,14 @@ class DemoActivity
                     'consumed_at' => $at->utc(),
                 ]);
             }
+        }
+    }
+
+    private function water(Athlete $athlete): void
+    {
+        $today = CarbonImmutable::now(config('fitsync.timezone'));
+        foreach ([500, 2250, 2500, 1750, 2500, 3000, 2000, 2250, 2750, 1500, 2500, 2250, 2000, 2500] as $d => $ml) {
+            $athlete->waterLogs()->create(['date' => $today->subDays($d)->toDateString(), 'ml' => $ml]);
         }
     }
 
