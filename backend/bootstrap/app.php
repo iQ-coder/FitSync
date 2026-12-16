@@ -16,6 +16,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        // Behind a hosting proxy: needed for the visitor's address (rate limits) and https links.
+        if ($proxies = env('TRUSTED_PROXIES')) {
+            $middleware->trustProxies(at: $proxies);
+        }
         $middleware->alias([
             'role' => EnsureRole::class,
             'active' => EnsureActive::class,

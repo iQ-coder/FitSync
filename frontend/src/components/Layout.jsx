@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../lib/auth'
 import { useNotify } from '../lib/notify'
+import { useInstall } from '../lib/install'
 import { usePrefs } from '../lib/prefs'
 import { useOnline } from '../lib/hooks'
 import { Link, navigate } from '../lib/router'
@@ -90,6 +91,7 @@ function Sidebar({ path, open, onClose }) {
   const { user } = useAuth()
   const { t } = usePrefs()
   const items = NAV[user?.role] || []
+  const { state: installState, install } = useInstall()
 
   const isActive = (to) => path === to || (to !== '/dashboard' && path.startsWith(`${to}/`))
 
@@ -116,6 +118,11 @@ function Sidebar({ path, open, onClose }) {
           <Link to="/settings" className={`nav-item ${path === '/settings' ? 'active' : ''}`} onClick={onClose}>
             <span className="nav-icon">⚙</span> {t('Settings')}
           </Link>
+          {installState === 'ready' && (
+            <button type="button" className="nav-item nav-install" onClick={install}>
+              <span className="nav-icon">↓</span> {t('Install the app')}
+            </button>
+          )}
         </nav>
       </aside>
     </>

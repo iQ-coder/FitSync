@@ -3,7 +3,7 @@
  * available offline. API data is cached separately by the app itself, so
  * requests to the API are never intercepted here.
  */
-const CACHE = 'fitsync-shell-v1'
+const CACHE = 'fitsync-shell-v2'
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(['./', './index.html'])).then(() => self.skipWaiting()))
@@ -26,6 +26,8 @@ self.addEventListener('fetch', (event) => {
   const sameOrigin = url.origin === self.location.origin
   const isFont = url.hostname.endsWith('fonts.googleapis.com') || url.hostname.endsWith('fonts.gstatic.com')
   if (!sameOrigin && !isFont) return
+  // Online, the API has the same address as the app: never store private or changing data.
+  if (sameOrigin && /^\/(api|storage|up)(\/|$)/.test(url.pathname)) return
 
   // Pages: network first, fall back to the cached shell.
   if (request.mode === 'navigate') {

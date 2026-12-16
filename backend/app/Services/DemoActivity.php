@@ -98,7 +98,7 @@ class DemoActivity
     /** Clears and rebuilds the demo athletes' activity. Returns the number of workouts created. */
     public function rebuild(): int
     {
-        if (! app()->environment('local', 'testing')) {
+        if (! app()->environment('local', 'testing', 'demo')) {
             throw new \RuntimeException('Demo data is restricted to local/testing.');
         }
 

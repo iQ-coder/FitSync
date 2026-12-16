@@ -1,0 +1,8 @@
+# Free public demo on https://render.com (New > Blueprint, or the button in the README).
+services:
+  - type: web
+    name: fitsync
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /up

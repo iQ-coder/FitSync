@@ -42,7 +42,7 @@ class DemoSeeder extends Seeder
 
     public function run(): void
     {
-        if (! app()->environment('local', 'testing')) {
+        if (! app()->environment('local', 'testing', 'demo')) {
             throw new \RuntimeException('Demo seeding is restricted to local/testing.');
         }
 

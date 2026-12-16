@@ -33,6 +33,9 @@ function AuthShell({ title, subtitle, children }) {
         <div className="auth-card">
           <h2>{title}</h2>
           {subtitle && <p className="muted">{subtitle}</p>}
+          {import.meta.env.VITE_DEMO === 'true' && (
+            <Alert tone="warning">{t('This is a demo site. Data is erased every day, so do not enter real personal information or a password you use elsewhere.')}</Alert>
+          )}
           {children}
         </div>
       </div>

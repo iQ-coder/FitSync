@@ -78,6 +78,10 @@ class ProfileController extends Controller
     {
         $user = $request->user();
 
+        if ($user->isSharedDemoAccount()) {
+            return response()->json(['message' => 'This is a shared demo account, so this is switched off.'], 403);
+        }
+
         $data = $request->validate([
             'current_password' => ['required', 'string'],
             'password' => ['required', 'confirmed', Password::defaults(), 'different:current_password'],
@@ -112,6 +116,10 @@ class ProfileController extends Controller
     public function requestDeletion(Request $request): JsonResponse
     {
         $user = $request->user();
+
+        if ($user->isSharedDemoAccount()) {
+            return response()->json(['message' => 'This is a shared demo account, so this is switched off.'], 403);
+        }
 
         $data = $request->validate([
             'reason' => ['nullable', 'string', 'max:1000'],

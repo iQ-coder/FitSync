@@ -12,8 +12,8 @@ class DatabaseSeeder extends Seeder
         $this->call(FoodSeeder::class);
         $this->call(ExerciseSeeder::class);
 
-        // Demo accounts and sample data: local/testing only
-        if (app()->environment('local', 'testing')) {
+        // Demo accounts and sample data: never on a real production server
+        if (app()->environment('local', 'testing', 'demo')) {
             $this->call(MealTrackingSeeder::class);
             $this->call(DemoSeeder::class);
         }
