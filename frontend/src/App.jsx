@@ -61,6 +61,8 @@ const ROUTES = [
   ['/verification', () => <Verification />, ['trainer', 'nutritionist']],
   ['/trainees', () => <Trainees />, ['trainer']],
   ['/trainees/:id', (p) => <TraineeDetail id={p.id} />, ['trainer']],
+  ['/trainees/:athlete/workouts/:id', (p) => <WorkoutDetail athleteId={p.athlete} id={p.id} />, ['trainer']],
+  ['/trainees/:athlete/exercises/:id', (p) => <ExerciseHistory athleteId={p.athlete} id={p.id} />, ['trainer']],
   ['/programs', () => <Programs />, ['trainer']],
   ['/clients', () => <Clients />, ['nutritionist']],
   ['/clients/:id', (p) => <ClientDetail id={p.id} />, ['nutritionist']],

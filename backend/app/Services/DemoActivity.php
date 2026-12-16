@@ -236,7 +236,7 @@ class DemoActivity
             for ($d = min(13, (int) $plan->start_date->diffInDays($today)); $d >= 1; $d--) {
                 $day = $today->subDays($d);
                 foreach ($plan->exercises->where('day_of_week', $day->dayOfWeekIso)->values() as $i => $item) {
-                    if (($d + $i) % 6 === 5) {
+                    if ($d === 6 || ($d + $i) % 6 === 5) { // one whole day missed, and an exercise here and there
                         continue;
                     }
                     $item->logs()->create([
@@ -245,6 +245,12 @@ class DemoActivity
                     ]);
                 }
             }
+        }
+
+        $latest = $plan ? $athlete->workoutSessions()->latest('session_date')->first() : null;
+        if ($latest && $plan->trainer) {
+            $latest->comments()->create(['user_id' => $plan->trainer->user_id, 'content' => 'Good work, the weights are moving up. Keep your back straight on the last reps and do not rush them.']);
+            $latest->comments()->create(['user_id' => $athlete->user_id, 'content' => 'Thanks coach! The last set was hard, I will go slower next time.']);
         }
 
         return $count;

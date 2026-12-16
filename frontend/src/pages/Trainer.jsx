@@ -9,6 +9,9 @@ import BarChart from '../components/BarChart'
 import { ExerciseGuideButton } from '../components/ExerciseGuide'
 import { GROUPS, label } from '../components/ExercisePicker'
 import LineChart from '../components/LineChart'
+import WorkoutCard, { Pager } from '../components/WorkoutCard'
+import { setLabel } from '../lib/workout'
+import { MusclesCard } from './Workouts'
 import {
   Alert, Avatar, Badge, Button, Card, DAYS, Empty, ErrorBox, Field, Input, Loader, Modal, Page, Progress, Select, StatusBadge, Textarea,
 } from '../components/ui'
@@ -81,7 +84,7 @@ export function HealthCard({ athlete }) {
 }
 
 export function Trainees() {
-  const { t, dateTime, number } = usePrefs()
+  const { t, date, dateTime, number } = usePrefs()
   const { user } = useAuth()
   const { data, loading, error, reload } = useApi('/trainer/trainees')
   const [adding, setAdding] = useState(false)
@@ -109,6 +112,8 @@ export function Trainees() {
                   <th>{t('Athlete')}</th>
                   <th>{t('Goal')}</th>
                   <th>{t('Active plan')}</th>
+                  <th>{t('This week')}</th>
+                  <th>{t('Last workout')}</th>
                   <th>{t('7-day adherence')}</th>
                   <th>{t('Weight')}</th>
                   <th>{t('Next session')}</th>
@@ -126,6 +131,8 @@ export function Trainees() {
                     </td>
                     <td>{a.fitness_goals ? t(GOALS[a.fitness_goals]) : '—'}</td>
                     <td>{a.active_plan?.title || <span className="muted">{t('None')}</span>}</td>
+                    <td>{a.week ? `${a.week.done}/${a.week.goal}` : '—'}</td>
+                    <td className="small">{a.last_workout ? date(a.last_workout) : t('None')}</td>
                     <td style={{ minWidth: 120 }}>
                       {a.adherence_7d !== null ? (
                         <>
@@ -150,6 +157,127 @@ export function Trainees() {
   )
 }
 
+/** Days against the athlete's own weekly goal, streak and weekly volume. */
+function TrainingWeek({ training }) {
+  const { t, date, shortDate, number } = usePrefs()
+  const week = training.weekly
+  return (
+    <Card
+      title={t('Training')}
+      subtitle={`${t('This week: {done} of {goal} days', { done: week.done, goal: week.goal })} · ${t('Streak: {n} weeks', { n: week.streak_weeks })} · ${t('{n} workouts', { n: training.total_workouts })}`}
+    >
+      <BarChart
+        data={training.weeks.map((w) => ({
+          label: shortDate(w.week_start),
+          value: w.volume_kg,
+          tooltip: `${t('Week of {date}', { date: date(w.week_start) })} · ${t('{n} workouts', { n: w.workouts })} · ${number(w.volume_kg)} ${t('kg')}`,
+        }))}
+        everyNthLabel={4}
+        ariaLabel={t('Weight lifted per week (kg)')}
+      />
+      <p className="muted small m0">{t('Weight lifted per week (kg)')}</p>
+    </Card>
+  )
+}
+
+/** Planned days in the last two weeks with nothing from the plan ticked off. */
+function MissedDays({ days, sessions }) {
+  const { t, date } = usePrefs()
+  if (!days.some((d) => d.scheduled)) return null
+  const missed = days.filter((d) => d.scheduled > 0 && d.completed === 0 && d.date < todayISO()).reverse()
+  return (
+    <Card title={t('Missed days (14 days)')}>
+      {missed.length === 0 ? (
+        <p className="m0">✓ {t('No planned day was missed.')}</p>
+      ) : (
+        <ul className="plain-list">
+          {missed.map((d) => {
+            const other = sessions.find((s) => String(s.session_date).slice(0, 10) === d.date)
+            return (
+              <li key={d.date} className="row between gap-sm wrap">
+                <strong>{date(d.date)}</strong>
+                <span className="muted small">
+                  {t('Planned exercises: {n}', { n: d.scheduled })}
+                  {other ? ` · ${t('did "{name}" instead', { name: other.title || t('Workout') })}` : ''}
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </Card>
+  )
+}
+
+function TraineeWorkouts({ id }) {
+  const { t } = usePrefs()
+  const [page, setPage] = useState(1)
+  const { data, loading, error, reload } = useApi(`/trainer/trainees/${id}/workouts`, { page })
+  const list = data?.data || []
+  return (
+    <Card title={t('Workouts')} subtitle={t('Open a workout to see every set and leave a comment.')}>
+      <ErrorBox message={error} onRetry={reload} />
+      {loading && !data ? (
+        <Loader />
+      ) : list.length === 0 ? (
+        <p className="muted m0">{t('No workouts logged yet.')}</p>
+      ) : (
+        <div className="stack">
+          {list.map((w) => (
+            <WorkoutCard key={w.session_id} workout={w} to={`/trainees/${id}/workouts/${w.session_id}`} />
+          ))}
+          <Pager meta={data.meta} page={page} onPage={setPage} />
+        </div>
+      )}
+    </Card>
+  )
+}
+
+const SHORT_LIST = 8
+
+function RecordBoard({ id, records }) {
+  const { t, date, number } = usePrefs()
+  const [all, setAll] = useState(false)
+  if (!records.length) return null
+  return (
+    <Card title={t('Best sets')} subtitle={t('Open an exercise to see its progress.')}>
+      <div className="table-wrap">
+        <table className="table">
+          <thead>
+            <tr>
+              <th>{t('Exercise')}</th>
+              <th>{t('Best set')}</th>
+              <th>{t('Date')}</th>
+              <th>{t('Last trained')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(all ? records : records.slice(0, SHORT_LIST)).map((r) => (
+              <tr key={r.exercise_id}>
+                <td>
+                  <Link to={`/trainees/${id}/exercises/${r.exercise_id}`} className="exercise-name">
+                    {t(r.name)}
+                  </Link>
+                </td>
+                <td>
+                  <strong>{setLabel(r.best_set, r.tracking, t, number)}</strong>
+                </td>
+                <td className="small">{date(r.best_date)}</td>
+                <td className="small">{date(r.last_date)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {records.length > SHORT_LIST && (
+        <Button variant="ghost" size="sm" onClick={() => setAll(!all)}>
+          {all ? t('Show less') : t('Show all {n}', { n: records.length })}
+        </Button>
+      )}
+    </Card>
+  )
+}
+
 export function TraineeDetail({ id }) {
   const { t, date, shortDate, number } = usePrefs()
   const { data, loading, error, reload } = useApi(`/trainer/trainees/${id}`)
@@ -170,8 +298,15 @@ export function TraineeDetail({ id }) {
       {loading && !d && <Loader />}
       {d && (
         <div className="grid grid-1-2">
-          <HealthCard athlete={d.athlete} />
           <div className="stack-lg">
+            <HealthCard athlete={d.athlete} />
+            <MusclesCard stats={d.training} />
+          </div>
+          <div className="stack-lg">
+            <TrainingWeek training={d.training} />
+            <MissedDays days={d.daily_completion} sessions={d.workout_sessions} />
+            <TraineeWorkouts id={id} />
+            <RecordBoard id={id} records={d.records} />
             <Card title={t('Weight')} subtitle={d.goal_weight ? t('Goal: {w} kg', { w: number(d.goal_weight, 1) }) : null}>
               {d.weights.length ? (
                 <LineChart

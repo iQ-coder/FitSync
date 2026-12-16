@@ -37,6 +37,16 @@ class WorkoutSession extends Model
         return $this->hasMany(WorkoutExercise::class, 'session_id', 'session_id')->orderBy('sort_order');
     }
 
+    public function comments(): HasMany
+    {
+        return $this->hasMany(WorkoutComment::class, 'session_id', 'session_id')->orderBy('comment_id');
+    }
+
+    public function commentList(): array
+    {
+        return $this->comments->map(fn (WorkoutComment $c) => $c->toApiArray())->values()->all();
+    }
+
     /** Short form for the history list. */
     public function toSummaryArray(): array
     {

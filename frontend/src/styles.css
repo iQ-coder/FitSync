@@ -3485,3 +3485,22 @@ textarea.input {
   text-align: start;
   cursor: pointer;
 }
+
+/* Comments under a workout */
+.comment-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.comment {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.comment-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

@@ -24,6 +24,7 @@ use App\Http\Controllers\Api\SlotController;
 use App\Http\Controllers\Api\SupplementController;
 use App\Http\Controllers\Api\TrainerController;
 use App\Http\Controllers\Api\VerificationController;
+use App\Http\Controllers\Api\WorkoutCommentController;
 use App\Http\Controllers\Api\WorkoutController;
 use Illuminate\Support\Facades\Route;
 
@@ -120,6 +121,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::get('/workouts/{id}', [WorkoutController::class, 'show'])->whereNumber('id');
         Route::patch('/workouts/{id}', [WorkoutController::class, 'update'])->whereNumber('id');
         Route::delete('/workouts/{id}', [WorkoutController::class, 'destroy'])->whereNumber('id');
+        Route::post('/workouts/{id}/comments', [WorkoutCommentController::class, 'storeByAthlete'])->whereNumber('id')->middleware('throttle:30,1');
         Route::get('/exercises/{id}/history', [WorkoutController::class, 'exerciseHistory'])->whereNumber('id');
         Route::get('/routines', [WorkoutController::class, 'routines']);
         Route::post('/routines', [WorkoutController::class, 'storeRoutine']);
@@ -195,6 +197,11 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::middleware('role:trainer')->prefix('trainer')->group(function () {
         Route::get('/trainees', [TrainerController::class, 'trainees']);
         Route::get('/trainees/{athleteId}', [TrainerController::class, 'trainee'])->whereNumber('athleteId');
+        Route::get('/trainees/{athleteId}/workouts', [TrainerController::class, 'workouts'])->whereNumber('athleteId');
+        Route::get('/trainees/{athleteId}/workouts/{id}', [TrainerController::class, 'workout'])->whereNumber(['athleteId', 'id']);
+        Route::get('/trainees/{athleteId}/exercises/{exerciseId}/history', [TrainerController::class, 'exerciseHistory'])->whereNumber(['athleteId', 'exerciseId']);
+        Route::post('/trainees/{athleteId}/workouts/{id}/comments', [WorkoutCommentController::class, 'storeByTrainer'])
+            ->whereNumber(['athleteId', 'id'])->middleware('throttle:30,1');
         Route::get('/plans', [TrainerController::class, 'plans']);
 
         Route::middleware('certified')->group(function () {
@@ -207,6 +214,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     });
 
     Route::get('/exercises', [ExerciseController::class, 'index'])->middleware('role:trainer,athlete');
+    Route::delete('/workout-comments/{id}', [WorkoutCommentController::class, 'destroy'])->whereNumber('id')->middleware('role:trainer,athlete');
 
     /*
     |----------------------------------------------------------------------
