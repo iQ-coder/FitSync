@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Validation\ValidationException;
 
 class Trainer extends Model
 {
@@ -63,6 +64,13 @@ class Trainer extends Model
         return $this->belongsToMany(Athlete::class, 'athlete_trainers', 'trainer_id', 'athlete_id')
             ->withPivot(['start_date', 'status', 'notes'])
             ->withTimestamps();
+    }
+
+    /** One of this trainer's athletes; anyone else is refused. */
+    public function trainee(string $athleteId): Athlete
+    {
+        return $this->athletes()->with(['user', 'progressGoal'])->where('athletes.athlete_id', $athleteId)->first()
+            ?? throw ValidationException::withMessages(['athlete_id' => ['This athlete is not one of your trainees.']]);
     }
 
     public function gyms(): BelongsToMany

@@ -306,6 +306,41 @@ class WorkoutLogger
         ];
     }
 
+    /**
+     * The best set of every exercise the athlete has logged, latest trained first.
+     */
+    public function recordBoard(Athlete $athlete): array
+    {
+        return WorkoutExercise::whereNotNull('exercise_id')
+            ->whereHas('session', fn ($q) => $q->where('athlete_id', $athlete->athlete_id))
+            ->with(['sets', 'session', 'exercise'])
+            ->get()
+            ->groupBy('exercise_id')
+            ->map(function (Collection $entries) {
+                $exercise = $entries->first()->exercise;
+                $tracking = $exercise->tracking ?: 'weight_reps';
+                $best = $this->bestSetLabel($entries->flatMap(fn (WorkoutExercise $e) => $e->sets), $tracking);
+                if (! $best) {
+                    return null; // only warm-ups so far
+                }
+                $dates = $entries->map(fn (WorkoutExercise $e) => $e->session->session_date->toDateString());
+
+                return [
+                    'exercise_id' => $exercise->exercise_id,
+                    'name' => $exercise->name,
+                    'tracking' => $tracking,
+                    'best_set' => $best,
+                    'best_date' => $entries->first(fn (WorkoutExercise $e) => $e->sets->contains('set_id', $best['set_id']))->session->session_date->toDateString(),
+                    'last_date' => $dates->max(),
+                    'workouts' => $entries->count(),
+                ];
+            })
+            ->filter()
+            ->sortByDesc('last_date')
+            ->values()
+            ->all();
+    }
+
     private function bestSetLabel(Collection $sets, string $tracking): ?array
     {
         // Lifts: highest estimated 1RM, then heaviest, then most reps. Others: their main metric.

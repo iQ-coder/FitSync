@@ -65,7 +65,12 @@ class WorkoutController extends Controller
 
     public function show(Request $request, string $id): JsonResponse
     {
-        return response()->json(['data' => $this->session($request, $id)->toDetailArray()]);
+        $session = $this->session($request, $id)->load('comments.user');
+
+        return response()->json(['data' => $session->toDetailArray() + [
+            'comments' => $session->commentList(),
+            'can_comment' => $request->user()->athlete->trainers()->wherePivot('status', 'active')->exists(),
+        ]]);
     }
 
     public function update(Request $request, string $id): JsonResponse

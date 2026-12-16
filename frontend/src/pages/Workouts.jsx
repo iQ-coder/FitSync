@@ -6,6 +6,8 @@ import { usePrefs } from '../lib/prefs'
 import { Link, navigate } from '../lib/router'
 import BarChart from '../components/BarChart'
 import BodyMap from '../components/BodyMap'
+import WorkoutCard, { Pager, WorkoutStats } from '../components/WorkoutCard'
+import WorkoutComments from '../components/WorkoutComments'
 import WeeklyGoal from '../components/WeeklyGoal'
 import LineChart from '../components/LineChart'
 import ExerciseBlock from '../components/ExerciseBlock'
@@ -107,15 +109,6 @@ function useStarter() {
   )
 
   return { live, start, dialog }
-}
-
-function WorkoutStats({ label: text, value }) {
-  return (
-    <span className="workout-stat">
-      <small>{text}</small>
-      <strong>{value}</strong>
-    </span>
-  )
 }
 
 // ------------------------------------------------------------------ home
@@ -244,42 +237,9 @@ export default function Workouts() {
             ) : (
               <div className="stack">
                 {history.data.data.map((w) => (
-                  <Link key={w.session_id} to={`/workouts/${w.session_id}`} className="history-card">
-                    <div className="row between gap-sm wrap">
-                      <strong>{w.title || w.plan_title || t('Workout')}</strong>
-                      <span className="muted small">{fmtDate(w.session_date)}</span>
-                    </div>
-                    <div className="row gap wrap">
-                      <WorkoutStats label={t('Duration')} value={durationLabel(w.duration_seconds, t)} />
-                      <WorkoutStats label={t('Volume')} value={`${number(w.volume_kg)} ${t('kg')}`} />
-                      <WorkoutStats label={t('Sets')} value={w.sets_count} />
-                      {w.records_count > 0 && <WorkoutStats label={t('Records')} value={`🏆 ${w.records_count}`} />}
-                    </div>
-                    {w.exercises.length > 0 && (
-                      <ul className="plain-list small">
-                        {w.exercises.slice(0, 4).map((e, i) => (
-                          <li key={i}>
-                            <span className="muted">{e.sets_count} ×</span> {t(e.name)}
-                          </li>
-                        ))}
-                        {w.exercises.length > 4 && <li className="muted">{t('+{n} more', { n: w.exercises.length - 4 })}</li>}
-                      </ul>
-                    )}
-                  </Link>
+                  <WorkoutCard key={w.session_id} workout={w} to={`/workouts/${w.session_id}`} />
                 ))}
-                {history.data.meta?.last_page > 1 && (
-                  <div className="row between">
-                    <Button variant="ghost" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>
-                      ‹ {t('Newer')}
-                    </Button>
-                    <span className="muted small">
-                      {page} / {history.data.meta.last_page}
-                    </span>
-                    <Button variant="ghost" size="sm" disabled={page >= history.data.meta.last_page} onClick={() => setPage(page + 1)}>
-                      {t('Older')} ›
-                    </Button>
-                  </div>
-                )}
+                <Pager meta={history.data.meta} page={page} onPage={setPage} />
               </div>
             )}
           </Card>
@@ -317,7 +277,7 @@ const PERIODS = [
   ['month', '30 days'],
 ]
 
-function MusclesCard({ stats }) {
+export function MusclesCard({ stats }) {
   const { t, date: fmtDate } = usePrefs()
   const [picked, setPicked] = useState(null)
 
@@ -379,11 +339,14 @@ export function LiveBanner({ workout, compact = false }) {
 
 // ------------------------------------------------------------------ detail
 
-export function WorkoutDetail({ id }) {
+/** One logged workout. With athleteId, a trainer is looking at a trainee's workout: read only. */
+export function WorkoutDetail({ id, athleteId }) {
+  const base = athleteId ? `/trainees/${athleteId}` : ''
+  const url = athleteId ? `/trainer${base}/workouts/${id}` : `/workouts/${id}`
   const { t, number, dateTime } = usePrefs()
   const { toast } = useNotify()
   const { start, dialog } = useStarter()
-  const { data, loading, error, reload } = useApi(`/workouts/${id}`)
+  const { data, loading, error, reload } = useApi(url)
   const [editing, setEditing] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [form, setForm] = useState({ title: '', notes: '' })
@@ -455,12 +418,12 @@ export function WorkoutDetail({ id }) {
 
   return (
     <Page
-      eyebrow={t('WORKOUT')}
+      eyebrow={w?.athlete_name || t('WORKOUT')}
       title={w?.title || ''}
       subtitle={w ? dateTime(w.started_at || w.session_date) : ''}
       actions={
-        <Link to="/workouts" className="link-btn">
-          ← {t('All workouts')}
+        <Link to={base || '/workouts'} className="link-btn">
+          ← {athleteId ? t('Trainee') : t('All workouts')}
         </Link>
       }
     >
@@ -475,8 +438,8 @@ export function WorkoutDetail({ id }) {
               <WorkoutStats label={t('Sets')} value={w.sets_count} />
               <WorkoutStats label={t('Records')} value={w.records_count ? `🏆 ${w.records_count}` : '0'} />
             </div>
-            {w.notes && <p className="m0">{w.notes}</p>}
-            <div className="row gap-sm wrap">
+            {w.notes && <p className="m0" dir="auto">{w.notes}</p>}
+            {!athleteId && <div className="row gap-sm wrap">
               {w.exercises.length > 0 && (
                 <>
                   <Button size="sm" onClick={() => start({ title: w.title, exercises: fromSaved(w.exercises) })}>
@@ -500,8 +463,10 @@ export function WorkoutDetail({ id }) {
               <Button size="sm" variant="ghost" className="danger-text" onClick={() => setConfirmDelete(true)}>
                 {t('Delete')}
               </Button>
-            </div>
+            </div>}
           </Card>
+
+          <WorkoutComments url={url} comments={w.comments || []} canComment={w.can_comment} onChange={reload} />
 
           {records.length > 0 && (
             <Card title={`🏆 ${t('New personal records')}`}>
@@ -537,7 +502,7 @@ export function WorkoutDetail({ id }) {
                   <div className="row gap-sm">
                     <ExerciseGuideButton ex={{ exercise_id: e.exercise_id, name: e.name }} />
                     {e.exercise_id ? (
-                      <Link to={`/exercises/${e.exercise_id}`} className="exercise-name">
+                      <Link to={`${base}/exercises/${e.exercise_id}`} className="exercise-name">
                         {t(e.name)}
                       </Link>
                     ) : (
@@ -786,9 +751,11 @@ const CHART_METRICS = {
   distance_time: [['distance', 'Longest distance']],
 }
 
-export function ExerciseHistory({ id }) {
+/** Records and progress of one exercise. With athleteId, a trainer is looking at a trainee. */
+export function ExerciseHistory({ id, athleteId }) {
+  const base = athleteId ? `/trainees/${athleteId}` : ''
   const { t, number, date: fmtDate, shortDate } = usePrefs()
-  const { data, loading, error, reload } = useApi(`/exercises/${id}/history`)
+  const { data, loading, error, reload } = useApi(`${athleteId ? '/trainer' : ''}${base}/exercises/${id}/history`)
   const [metric, setMetric] = useState(null)
 
   const h = data?.data
@@ -803,10 +770,10 @@ export function ExerciseHistory({ id }) {
     <Page
       eyebrow={h ? t(label(h.exercise.muscle_group)) : t('EXERCISE')}
       title={h ? t(h.exercise.name) : ''}
-      subtitle={h?.exercise.equipment ? t(label(h.exercise.equipment)) : ''}
+      subtitle={[h?.athlete_name, h?.exercise.equipment && t(label(h.exercise.equipment))].filter(Boolean).join(' · ')}
       actions={
-        <Link to="/workouts" className="link-btn">
-          ← {t('Workouts')}
+        <Link to={base || '/workouts'} className="link-btn">
+          ← {athleteId ? t('Trainee') : t('Workouts')}
         </Link>
       }
     >
@@ -868,7 +835,7 @@ export function ExerciseHistory({ id }) {
                 {h.sessions.map((s) => {
                   const badges = setBadges(s.sets)
                   return (
-                    <Link key={s.session_id} to={`/workouts/${s.session_id}`} className="history-card">
+                    <Link key={s.session_id} to={`${base}/workouts/${s.session_id}`} className="history-card">
                       <div className="row between gap-sm">
                         <strong>{s.title}</strong>
                         <span className="muted small">{fmtDate(s.date)}</span>

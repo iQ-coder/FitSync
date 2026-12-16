@@ -8,15 +8,17 @@ use App\Models\Booking;
 use App\Models\Exercise;
 use App\Models\TrainingPlan;
 use App\Models\User;
+use App\Models\WorkoutSession;
 use App\Services\BookingService;
 use App\Services\Notifier;
 use App\Services\TrainingStats;
+use App\Services\WeeklyStreak;
+use App\Services\WorkoutLogger;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 
 /**
  * Trainer dashboard (FR 12), program builder (FR 14, use case 3) and
@@ -46,6 +48,8 @@ class TrainerController extends Controller
                 'active_plan' => $plan ? ['training_plan_id' => $plan->training_plan_id, 'title' => $plan->title] : null,
                 'adherence_7d' => $plan ? TrainingStats::adherence($plan, 7) : null,
                 'next_session' => $next?->scheduled_at?->toIso8601String(),
+                'last_workout' => $a->workoutSessions()->where('status', 'completed')->latest('session_date')->first()?->session_date->toDateString(),
+                'week' => array_intersect_key(WeeklyStreak::summary($a), ['goal' => 1, 'done' => 1]),
                 'latest_weight' => $a->progressWeights()->orderByDesc('date')->value('weight'),
             ];
         })->values()]);
@@ -70,10 +74,10 @@ class TrainerController extends Controller
     }
 
     /** FR 16: one trainee's plans, adherence and body-measurement charts. */
-    public function trainee(Request $request, string $athleteId): JsonResponse
+    public function trainee(Request $request, string $athleteId, WorkoutLogger $logger): JsonResponse
     {
         $trainer = $request->user()->trainer;
-        $athlete = $this->trainee_($trainer, $athleteId);
+        $athlete = $trainer->trainee($athleteId);
 
         $plans = $athlete->trainingPlans()
             ->where('trainer_id', $trainer->trainer_id)
@@ -91,8 +95,46 @@ class TrainerController extends Controller
             'goal_weight' => $athlete->progressGoal?->goal_weight,
             'measurements' => $athlete->progressMeasurements()->orderBy('date')->get(['date', 'chest', 'waist', 'hips', 'arm', 'thigh']),
             'workout_sessions' => $athlete->workoutSessions()->latest('session_date')->limit(30)->get(),
+            'training' => $logger->stats($athlete),
+            'records' => $logger->recordBoard($athlete),
             'daily_completion' => $plans->first() ? TrainingStats::dailyCompletion($plans->first(), 14) : [],
         ]]);
+    }
+
+    /** A trainee's logged workouts, newest first. */
+    public function workouts(Request $request, string $athleteId): JsonResponse
+    {
+        $page = $request->user()->trainer->trainee($athleteId)->workoutSessions()
+            ->with(['plan', 'exercises.sets'])
+            ->withCount('comments')
+            ->latest('session_date')
+            ->latest('session_id')
+            ->paginate(5);
+
+        return response()->json([
+            'data' => collect($page->items())->map(fn (WorkoutSession $s) => $s->toSummaryArray() + ['comments_count' => $s->comments_count]),
+            'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'total' => $page->total()],
+        ]);
+    }
+
+    /** One workout with every set and its comments. */
+    public function workout(Request $request, string $athleteId, string $id): JsonResponse
+    {
+        $athlete = $request->user()->trainer->trainee($athleteId);
+        $session = $athlete->workoutSessions()->with(['plan', 'exercises.sets', 'exercises.exercise', 'comments.user'])->findOrFail($id);
+
+        return response()->json(['data' => $session->toDetailArray() + [
+            'athlete_name' => $athlete->user->name,
+            'comments' => $session->commentList(),
+            'can_comment' => true,
+        ]]);
+    }
+
+    public function exerciseHistory(Request $request, string $athleteId, string $exerciseId, WorkoutLogger $logger): JsonResponse
+    {
+        $athlete = $request->user()->trainer->trainee($athleteId);
+
+        return response()->json(['data' => $logger->history($athlete, Exercise::findOrFail($exerciseId)) + ['athlete_name' => $athlete->user->name]]);
     }
 
     public function plans(Request $request): JsonResponse
@@ -110,7 +152,7 @@ class TrainerController extends Controller
     {
         $trainer = $request->user()->trainer;
         $data = $this->validatePlan($request, true);
-        $athlete = $this->trainee_($trainer, (string) $data['athlete_id']);
+        $athlete = $trainer->trainee((string) $data['athlete_id']);
 
         $plan = DB::transaction(function () use ($trainer, $athlete, $data) {
             $start = CarbonImmutable::createFromFormat('!Y-m-d', $data['start_date']);
@@ -190,19 +232,6 @@ class TrainerController extends Controller
     }
 
     // ------------------------------------------------------------ helpers
-
-    private function trainee_($trainer, string $athleteId): Athlete
-    {
-        $athlete = $trainer->athletes()->with(['user', 'progressGoal'])->where('athletes.athlete_id', $athleteId)->first();
-
-        if (! $athlete) {
-            throw ValidationException::withMessages([
-                'athlete_id' => ['This athlete is not one of your trainees.'],
-            ]);
-        }
-
-        return $athlete;
-    }
 
     private function validatePlan(Request $request, bool $creating): array
     {
