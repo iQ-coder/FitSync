@@ -237,7 +237,8 @@ export function toPayload(workout) {
     finished_at: new Date().toISOString(),
     routine_id: workout.routine_id,
     training_plan_id: workout.training_plan_id,
-    exercises: workout.exercises.map((ex) => ({
+    // An exercise whose sets were all removed has nothing to save.
+    exercises: workout.exercises.filter((ex) => ex.sets.length).map((ex) => ({
       exercise_id: ex.exercise_id,
       plan_exercise_id: ex.plan_exercise_id,
       rest_seconds: ex.rest_seconds,

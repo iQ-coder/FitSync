@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { usePrefs } from '../lib/prefs'
 import { Link } from '../lib/router'
 import { REST_OPTIONS, clock, newSet, num, parseClock, setBadges, setLabel } from '../lib/workout'
@@ -41,6 +41,9 @@ export default function ExerciseBlock({
   const live = mode === 'live'
   const menu = useRef(null)
   const [shake, setShake] = useState(null)
+  const [removed, setRemoved] = useState(null) // { set, at }: the last removed set, for "Undo"
+  const undoTimer = useRef(null)
+  useEffect(() => () => clearTimeout(undoTimer.current), [])
 
   // Changes are functions of the latest state, so quick taps never overwrite each other.
   const setSets = (fn) => onChange((e) => ({ ...e, sets: fn(e.sets) }))
@@ -49,8 +52,21 @@ export default function ExerciseBlock({
 
   const addSet = () => setSets((sets) => [...sets, newSet(sets[sets.length - 1])])
 
-  const changeType = (set, value) => {
-    if (value === '__remove') setSets((sets) => sets.filter((s) => s.key !== set.key))
+  const removeSet = (set, at) => {
+    setSets((sets) => sets.filter((s) => s.key !== set.key))
+    setRemoved({ set, at })
+    clearTimeout(undoTimer.current)
+    undoTimer.current = setTimeout(() => setRemoved(null), 8000)
+  }
+
+  const undoRemove = () => {
+    clearTimeout(undoTimer.current)
+    setSets((sets) => (sets.some((s) => s.key === removed.set.key) ? sets : [...sets.slice(0, removed.at), removed.set, ...sets.slice(removed.at)]))
+    setRemoved(null)
+  }
+
+  const changeType = (set, value, i) => {
+    if (value === '__remove') removeSet(set, i)
     else patchSet(set.key, { set_type: value })
   }
 
@@ -170,6 +186,7 @@ export default function ExerciseBlock({
               ✓
             </span>
           )}
+          <span role="columnheader" aria-label={t('Remove set')} />
         </div>
 
         {ex.sets.map((set, i) => {
@@ -184,7 +201,7 @@ export default function ExerciseBlock({
                 <span className="set-badge" aria-hidden="true">
                   {badges[i]}
                 </span>
-                <select value={set.set_type} onChange={(e) => changeType(set, e.target.value)} aria-label={t('Set {n} type', { n: i + 1 })}>
+                <select value={set.set_type} onChange={(e) => changeType(set, e.target.value, i)} aria-label={t('Set {n} type', { n: i + 1 })}>
                   <option value="warmup">W · {t('Warm-up set')}</option>
                   <option value="normal">{badges[i].match(/\d/) ? badges[i] : '#'} · {t('Normal set')}</option>
                   <option value="drop">D · {t('Drop set')}</option>
@@ -240,10 +257,24 @@ export default function ExerciseBlock({
                   </button>
                 </span>
               )}
+              <span role="cell" className="center">
+                <button type="button" className="remove-set" onClick={() => removeSet(set, i)} aria-label={t('Remove set {n}', { n: i + 1 })} title={t('Remove set')}>
+                  ✕
+                </button>
+              </span>
             </div>
           )
         })}
       </div>
+
+      {removed && (
+        <div className="set-removed" role="status">
+          <span>{t('Set removed.')}</span>
+          <button type="button" onClick={undoRemove}>
+            {t('Undo')}
+          </button>
+        </div>
+      )}
 
       <button type="button" className="add-set" onClick={addSet}>
         + {t('Add set')}
