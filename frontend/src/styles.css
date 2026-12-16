@@ -3175,3 +3175,112 @@ textarea.input {
 .builder-guide {
   padding-bottom: 4px;
 }
+
+/* Weight hint while logging */
+.weight-hint {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg-input);
+  font-size: 13.5px;
+}
+
+.weight-hint .grow {
+  flex: 1 1 190px;
+}
+
+.weight-hint.up {
+  background: var(--success-soft);
+}
+
+.weight-hint-icon {
+  font-weight: 800;
+  color: var(--text-secondary);
+}
+
+.weight-hint.up .weight-hint-icon,
+.weight-hint-set {
+  color: var(--success);
+}
+
+.weight-hint-set {
+  font-weight: 700;
+}
+
+/* Weekly goal */
+.goal-select {
+  width: auto;
+}
+
+.week-days {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  text-align: center;
+}
+
+.week-days li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+}
+
+.week-days small {
+  font-size: 11px;
+}
+
+.week-dot {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--bg-input);
+  border: 2px solid transparent;
+  font-weight: 800;
+}
+
+.week-days .done .week-dot {
+  background: var(--primary);
+  color: #fff;
+}
+
+.week-days .today .week-dot {
+  border-color: var(--text-secondary);
+}
+
+.week-days .today small {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.streak-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+
+.streak-row small {
+  display: block;
+  color: var(--text-secondary);
+}
+
+.streak-row strong {
+  font-size: 22px;
+  display: block;
+  line-height: 30px;
+}
+
+.streak-row p {
+  flex: 1 1 150px;
+}

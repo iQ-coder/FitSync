@@ -6,6 +6,7 @@ import { usePrefs } from '../lib/prefs'
 import { Link, navigate } from '../lib/router'
 import BarChart from '../components/BarChart'
 import BodyMap from '../components/BodyMap'
+import WeeklyGoal from '../components/WeeklyGoal'
 import LineChart from '../components/LineChart'
 import ExerciseBlock from '../components/ExerciseBlock'
 import { ExerciseGuideButton, ExerciseHowTo } from '../components/ExerciseGuide'
@@ -24,6 +25,7 @@ import {
   startLiveWorkout,
   useLiveWorkout,
 } from '../lib/workout'
+import { plannedReps } from '../lib/weightHint'
 
 // ------------------------------------------------------------------ helpers
 
@@ -35,7 +37,9 @@ function fromSaved(exercises, keepNotes = false) {
       newExercise(
         e,
         e.sets.map((s) => ({ set_type: s.set_type, weight_kg: s.weight_kg, reps: s.reps, duration_seconds: s.duration_seconds, distance_km: s.distance_km })),
-        { rest_seconds: e.rest_seconds ?? 90, superset_group: e.superset_group ?? null, notes: keepNotes ? e.notes || '' : '' },
+        { rest_seconds: e.rest_seconds ?? 90, superset_group: e.superset_group ?? null, notes: keepNotes ? e.notes || '' : '',
+          // A routine plans the reps; an old workout only shows what was done.
+          target_reps: keepNotes ? plannedReps(e.sets) : null },
       ),
     )
 }
@@ -54,6 +58,8 @@ function fromPlan(items) {
       plan_exercise_id: pe.plan_exercise_id,
       rest_seconds: pe.rest_seconds ?? 90,
       notes: pe.notes || '',
+      target_reps: tracking === 'weight_reps' || tracking === 'reps' ? plannedReps(Array.from({ length: Math.max(1, pe.sets) }, () => set)) : null,
+      trainer_weight: Boolean(pe.target_weight), // the trainer picked the weight: no hint
     })
   })
 }
@@ -129,7 +135,6 @@ export default function Workouts() {
   const todayItems = today.data?.data || []
 
   const s = stats.data?.data
-  const thisWeek = s?.weeks?.[s.weeks.length - 1]
 
   return (
     <Page eyebrow={t('YOUR TRAINING')} title={t('Workouts')} subtitle={t('Log every set, beat last time, and watch your strength grow.')}>
@@ -281,10 +286,7 @@ export default function Workouts() {
         </div>
 
         <div className="stack-lg">
-          <div className="grid grid-2">
-            <Stat label={t('This week')} value={thisWeek?.workouts ?? 0} hint={t('workouts')} />
-            <Stat label={t('Streak')} value={s?.streak_weeks ?? 0} hint={t('weeks in a row')} />
-          </div>
+          <WeeklyGoal week={s?.weekly} onSaved={stats.reload} />
           <Card title={t('Workouts per week')} subtitle={t('Last 12 weeks')}>
             {s ? (
               <BarChart

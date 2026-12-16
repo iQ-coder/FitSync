@@ -120,6 +120,9 @@ class WorkoutLoggerTest extends TestCase
         $prev = $this->getJson('/api/workouts/previous?exercise_ids='.$bench.','.$this->ex('Plank'))->assertOk()->json('data');
         $this->assertEquals([62.5, 62.5], array_column($prev[$bench], 'weight_kg'));
         $this->assertSame([], $prev[$this->ex('Plank')]);
+        $dates = $this->getJson('/api/workouts/previous?exercise_ids='.$bench.','.$this->ex('Plank'))->json('dates');
+        $this->assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2}$/', $dates[$bench]);
+        $this->assertNull($dates[$this->ex('Plank')]);
 
         $history = $this->getJson("/api/exercises/{$bench}/history")->assertOk()->json('data');
         $this->assertSame('weight_reps', $history['exercise']['tracking']);
@@ -143,7 +146,8 @@ class WorkoutLoggerTest extends TestCase
         $this->assertCount(12, $stats['weeks']);
         $this->assertSame(2, end($stats['weeks'])['workouts']);
         $this->assertEquals(600 + 800, end($stats['weeks'])['volume_kg']);
-        $this->assertSame(1, $stats['streak_weeks']);
+        $this->assertSame(3, $stats['weekly']['goal']);
+        $this->assertSame(1, $stats['weekly']['done']); // two workouts, one day
         $this->assertSame(2, $stats['total_workouts']);
         $this->assertSame([['muscle_group' => 'legs', 'sets' => 2], ['muscle_group' => 'chest', 'sets' => 1]], $stats['muscle_split_30d']);
         $this->assertContains('quads', array_column($stats['muscles']['month'], 'muscle'));

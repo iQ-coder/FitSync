@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { usePrefs } from '../lib/prefs'
 import { Link } from '../lib/router'
 import { REST_OPTIONS, clock, newSet, num, parseClock, setBadges, setLabel } from '../lib/workout'
+import { applyHint, hasOpenSets, hintApplied } from '../lib/weightHint'
 import { ExerciseGuideButton } from './ExerciseGuide'
 import { label } from './ExercisePicker'
 
@@ -24,6 +25,7 @@ export default function ExerciseBlock({
   count,
   mode = 'live',
   previous = [],
+  hint = null,
   supersetLabel,
   onChange,
   onRemove,
@@ -148,6 +150,10 @@ export default function ExerciseBlock({
         </label>
       </div>
 
+      {hint && hasOpenSets(ex.sets) && (
+        <WeightHint hint={hint} applied={hintApplied(ex.sets, hint)} onApply={() => setSets((sets) => applyHint(sets, hint))} />
+      )}
+
       <div className="set-table" role="table" aria-label={t(ex.name)}>
         <div className={`set-row set-head cols-${columns.length} ${live ? 'live' : ''}`} role="row">
           <span role="columnheader" className="center">{t('SET')}</span>
@@ -241,6 +247,33 @@ export default function ExerciseBlock({
         + {t('Add set')}
       </button>
     </section>
+  )
+}
+
+/** "Go up to 62.5 kg" and a button that fills it in. */
+function WeightHint({ hint, applied, onApply }) {
+  const { t, number } = usePrefs()
+  const kg = `${number(hint.weight, 2)} ${t('kg')}`
+  const text = {
+    up: t('You finished every set last time. Go up to {w}.', { w: kg }),
+    stay: t('Stay at {w} until you finish every planned rep. Last time: {reps}.', { w: kg, reps: hint.reps.map((r) => number(r)).join(t(', ')) }),
+    break: t('It has been over 4 weeks. Start again with {w} or less.', { w: kg }),
+  }[hint.type]
+
+  return (
+    <div className={`weight-hint ${hint.type}`}>
+      <span className="weight-hint-icon" aria-hidden="true">
+        {hint.type === 'up' ? '↑' : '='}
+      </span>
+      <span className="grow">{text}</span>
+      {applied ? (
+        <span className="weight-hint-set">✓ {t('Weight set')}</span>
+      ) : (
+        <button type="button" className="btn btn-ghost btn-sm" onClick={onApply}>
+          {t('Use {w}', { w: kg })}
+        </button>
+      )}
+    </div>
   )
 }
 

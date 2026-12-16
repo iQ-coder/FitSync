@@ -3,6 +3,7 @@ import { useApi } from '../lib/hooks'
 import { usePrefs } from '../lib/prefs'
 import { Link } from '../lib/router'
 import BookingCard from '../components/BookingCard'
+import WeeklyGoal from '../components/WeeklyGoal'
 import { Alert, Button, Card, Empty, ErrorBox, Grid, Loader, Page, Progress, Stat, StatusBadge } from '../components/ui'
 
 function Upcoming({ bookings, reload }) {
@@ -67,7 +68,10 @@ function AthleteHome({ d, reload }) {
       )}
 
       <div className="grid grid-2-1">
-        <Upcoming bookings={d.upcoming_bookings} reload={reload} />
+        <div className="stack-lg">
+          <WeeklyGoal week={tr.weekly} onSaved={reload} />
+          <Upcoming bookings={d.upcoming_bookings} reload={reload} />
+        </div>
         <Card title={t('Quick actions')}>
           <div className="quick-actions">
             <Link to="/discover" className="quick">⌕ {t('Find a trainer')}</Link>

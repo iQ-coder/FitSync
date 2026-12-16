@@ -7,6 +7,7 @@ use App\Models\Exercise;
 use App\Models\Routine;
 use App\Models\WorkoutSession;
 use App\Models\WorkoutSet;
+use App\Services\WeeklyStreak;
 use App\Services\WorkoutLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -58,6 +59,7 @@ class WorkoutController extends Controller
             'message' => 'Workout saved.',
             'data' => $session->fresh(['plan', 'exercises.sets', 'exercises.exercise'])->toDetailArray(),
             'records' => $records,
+            'weekly_goal_reached' => WeeklyStreak::justReached($athlete, $session),
         ], 201);
     }
 
@@ -89,6 +91,15 @@ class WorkoutController extends Controller
         return response()->json(['data' => $this->logger->stats($request->user()->athlete)]);
     }
 
+    public function saveWeeklyGoal(Request $request): JsonResponse
+    {
+        $data = $request->validate(['days' => ['required', 'integer', 'between:1,7']]);
+        $athlete = $request->user()->athlete;
+        WeeklyStreak::setGoal($athlete, (int) $data['days']);
+
+        return response()->json(['message' => 'Weekly goal saved.', 'data' => WeeklyStreak::summary($athlete)]);
+    }
+
     /** GET /workouts/previous?exercise_ids=1,2,3 */
     public function previous(Request $request): JsonResponse
     {
@@ -96,8 +107,11 @@ class WorkoutController extends Controller
 
         $ids = explode(',', $data['exercise_ids']);
 
+        $previous = $this->logger->previous($request->user()->athlete, $ids);
+
         return response()->json([
-            'data' => $this->logger->previousSets($request->user()->athlete, $ids),
+            'data' => array_map(fn ($p) => $p['sets'], $previous),
+            'dates' => array_map(fn ($p) => $p['date'], $previous),
             // For the live body map: exercise id => [main muscles, helper muscles]
             'muscles' => Exercise::findMany($ids)->mapWithKeys(fn (Exercise $e) => [$e->exercise_id => $e->muscles]),
         ]);

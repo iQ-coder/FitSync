@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import api, { errorMessage } from '../services/api'
 import { useApi, useInterval } from '../lib/hooks'
-import { usePrefs } from '../lib/prefs'
+import { todayISO, usePrefs } from '../lib/prefs'
+import { weightHint } from '../lib/weightHint'
 import { useNotify } from '../lib/notify'
 import { navigate } from '../lib/router'
 import { Button, Empty, Field, Input, Modal, Textarea } from '../components/ui'
@@ -160,7 +161,7 @@ export default function LiveWorkout() {
       const res = await api.post('/workouts', toPayload(workout))
       sessionStorage.setItem(`fitsync-records:${res.data.data.session_id}`, JSON.stringify(res.data.records || []))
       clearLiveWorkout()
-      toast(t('Workout saved.'))
+      toast(res.data.weekly_goal_reached ? `🔥 ${t('Workout saved. You reached your weekly goal!')}` : t('Workout saved.'))
       navigate(`/workouts/${res.data.data.session_id}`)
     } catch (e) {
       // Nothing is lost: the workout stays on this device until it is saved.
@@ -217,6 +218,7 @@ export default function LiveWorkout() {
               index={i}
               count={workout.exercises.length}
               previous={previous.data?.data?.[ex.exercise_id] || []}
+              hint={weightHint(ex, previous.data?.data?.[ex.exercise_id] || [], previous.data?.dates?.[ex.exercise_id], todayISO())}
               supersetLabel={ex.superset_group ? letters[ex.superset_group] : null}
               onChange={(next) => actions.change(ex.key, next)}
               onRemove={() => actions.remove(ex.key)}

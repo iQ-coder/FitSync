@@ -237,19 +237,24 @@ class WorkoutLogger
 
     /**
      * The sets from the latest workout that included each exercise
-     * (the "previous" column while logging).
+     * (the "previous" column while logging), and its date.
+     *
+     * @return array<int, array{date: ?string, sets: array}>
      */
-    public function previousSets(Athlete $athlete, array $exerciseIds): array
+    public function previous(Athlete $athlete, array $exerciseIds): array
     {
         $out = [];
         foreach (array_unique(array_map('intval', $exerciseIds)) as $id) {
             $latest = WorkoutExercise::where('exercise_id', $id)
                 ->whereHas('session', fn ($q) => $q->where('athlete_id', $athlete->athlete_id))
-                ->with('sets')
+                ->with(['sets', 'session'])
                 ->orderByDesc('session_id')
                 ->first();
 
-            $out[$id] = $latest ? $latest->sets->map(fn (WorkoutSet $s) => $s->toApiArray())->values()->all() : [];
+            $out[$id] = [
+                'date' => $latest?->session->session_date->toDateString(),
+                'sets' => $latest ? $latest->sets->map(fn (WorkoutSet $s) => $s->toApiArray())->values()->all() : [],
+            ];
         }
 
         return $out;
@@ -313,7 +318,7 @@ class WorkoutLogger
     }
 
     /**
-     * Weekly totals for the last 12 weeks, streak and muscles trained (today, last workout, 7 and 30 days).
+     * Weekly totals for the last 12 weeks, weekly goal and streak, and muscles trained (today, last workout, 7 and 30 days).
      */
     public function stats(Athlete $athlete): array
     {
@@ -338,16 +343,6 @@ class WorkoutLogger
             ];
         });
 
-        // Weeks in a row with at least one workout; the current week counts once it has one.
-        $streak = 0;
-        foreach ($weeks->reverse()->values() as $i => $week) {
-            if ($week['workouts'] > 0) {
-                $streak++;
-            } elseif ($i > 0) {
-                break;
-            }
-        }
-
         $today = CarbonImmutable::now($tz);
         $last30 = $this->trainedSets($athlete, $today->subDays(29));
         $last = $athlete->workoutSessions()
@@ -362,7 +357,7 @@ class WorkoutLogger
 
         return [
             'weeks' => $weeks->values(),
-            'streak_weeks' => $streak,
+            'weekly' => WeeklyStreak::summary($athlete),
             'total_workouts' => $athlete->workoutSessions()->where('status', 'completed')->count(),
             'muscle_split_30d' => $groups->values(),
             'muscles' => [

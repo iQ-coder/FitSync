@@ -13,6 +13,7 @@ use App\Models\TrainingLog;
 use App\Models\TrainingPlan;
 use App\Models\User;
 use App\Services\TrainingStats;
+use App\Services\WeeklyStreak;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -89,6 +90,7 @@ class DashboardController extends Controller
                 'exercises_today' => $todayExercises->count(),
                 'completed_today' => $doneToday,
                 'adherence_7d' => $plan ? TrainingStats::adherence($plan, 7) : null,
+                'weekly' => WeeklyStreak::summary($athlete),
             ],
             'nutrition' => [
                 'calories_today' => round($calories),
