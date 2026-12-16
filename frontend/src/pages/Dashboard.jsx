@@ -77,6 +77,7 @@ function AthleteHome({ d, reload }) {
             <Link to="/discover" className="quick">⌕ {t('Find a trainer')}</Link>
             <Link to="/workouts" className="quick">🏋 {t("Today's workout")}</Link>
             <Link to="/nutrition" className="quick">◉ {t('Log a meal')}</Link>
+            <Link to="/summary" className="quick">▥ {t('Weekly summary')}</Link>
             <Link to="/memberships" className="quick">⌖ {t('Gym check-in QR')}</Link>
             <Link to="/supplements" className="quick">⌗ {t('Scan a supplement')}</Link>
           </div>

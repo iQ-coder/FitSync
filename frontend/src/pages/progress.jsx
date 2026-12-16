@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect } from 'react'
 import api, { errorMessage } from '../services/api'
 import { usePrefs } from '../lib/prefs'
+import { Link } from '../lib/router'
 
 // Uses the shared client (Bearer token, offline cache).
 async function apiRequest(path, options = {}) {
@@ -396,6 +397,7 @@ export default function Progress() {
             <h1>{t('Progress')}</h1>
             <p>{t('Monitor your weight, body measurements, and progress photos over time.')}</p>
           </div>
+          <Link to="/summary" className="link-btn">{t('Weekly summary')} ›</Link>
         </header>
 
         {error && <div className="pg-error">{t(error)}</div>}
