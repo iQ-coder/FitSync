@@ -197,6 +197,7 @@ class MealLogController extends Controller
             'logged_carbs_g' => round((float) $totals->total_carbs, 2),
             'logged_fat_g' => round((float) $totals->total_fat, 2),
             'target_calories' => $target,
+            'target_macros' => $plans->first()?->macros_target,
             'remaining_calories' => $target === null
                 ? null
                 : round(max($target - $total, 0), 2),

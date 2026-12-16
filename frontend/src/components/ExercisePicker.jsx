@@ -4,7 +4,7 @@ import { usePrefs } from '../lib/prefs'
 import { ExerciseGuideModal, ExerciseThumb } from './ExerciseGuide'
 import { Button, ErrorBox, Input, Loader, Modal, Select } from './ui'
 
-const GROUPS = ['chest', 'back', 'legs', 'shoulders', 'arms', 'core', 'cardio', 'full_body']
+export const GROUPS = ['chest', 'back', 'legs', 'shoulders', 'arms', 'core', 'cardio', 'full_body']
 
 export const label = (key) => key.charAt(0).toUpperCase() + key.slice(1).replace(/_/g, ' ')
 

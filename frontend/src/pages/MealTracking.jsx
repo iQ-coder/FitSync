@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import api from '../services/api'
 import { todayISO, usePrefs } from '../lib/prefs'
 
 import NutritionSummary from '../components/NutritionSummary'
 import MacroProgress from '../components/MacroProgress'
+import { useApi } from '../lib/hooks'
 import HydrationTracker from '../components/HydrationTracker'
 import MealSection from '../components/MealSection'
 
@@ -13,6 +14,8 @@ const mealTemplates = [
   { name: 'Dinner', icon: '🥗', time: '7:00 PM', type: 'dinner' },
   { name: 'Snacks', icon: '🍎', time: 'Throughout the day', type: 'snack' },
 ]
+
+const DEFAULT_GOALS = { calories: 2200, protein: 160, carbs: 220, fat: 70 }
 
 const pad = (n) => String(n).padStart(2, '0')
 
@@ -71,9 +74,37 @@ function MealTracking() {
   const [loading, setLoading] = useState(true)
     const [selectedDate, setSelectedDate] = useState(getToday())
   const today = selectedDate
+
+  // A page left open overnight moves on to the new day.
+  const lastToday = useRef(getToday())
+  useEffect(() => {
+    const check = () => {
+      const now = getToday()
+      if (now === lastToday.current) return
+      const before = lastToday.current
+      lastToday.current = now
+      setSelectedDate((d) => (d === before ? now : d))
+    }
+    const timer = setInterval(check, 30000)
+    document.addEventListener('visibilitychange', check)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', check)
+    }
+  }, [])
+
     useEffect(() => {
     fetchMealsFromBackend()
   }, [selectedDate])
+
+  // Daily goals come from the nutritionist's plan for that day; without one, general defaults.
+  const { data: summary } = useApi('/meal-logs/summary', { date: selectedDate })
+  const goals = {
+    calories: Number(summary?.target_calories) || DEFAULT_GOALS.calories,
+    protein: Number(summary?.target_macros?.protein_g) || DEFAULT_GOALS.protein,
+    carbs: Number(summary?.target_macros?.carbs_g) || DEFAULT_GOALS.carbs,
+    fat: Number(summary?.target_macros?.fat_g) || DEFAULT_GOALS.fat,
+  }
 
   const fetchMealsFromBackend = async () => {
     try {
@@ -175,11 +206,11 @@ function MealTracking() {
           
         </header>
 
-        <NutritionSummary calories={dailyTotals.calories} />
+        <NutritionSummary calories={dailyTotals.calories} goal={goals.calories} />
 
-        <MacroProgress totals={dailyTotals} />
+        <MacroProgress totals={dailyTotals} goals={goals} />
 
-        <HydrationTracker />
+        <HydrationTracker key={selectedDate} date={selectedDate} />
 
         <section className="meals-section">
           <div className="section-heading">

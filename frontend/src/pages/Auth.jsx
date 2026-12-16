@@ -100,7 +100,7 @@ function OtpStep({ challenge, onBack }) {
       </Button>
       <div className="row between">
         <button type="button" className="link-btn" onClick={onBack}>
-          ← {t('Back')}
+          ← {t('Go back')}
         </button>
         <button type="button" className="link-btn" onClick={resend}>
           {t('Resend code')}

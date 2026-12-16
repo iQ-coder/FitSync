@@ -6,6 +6,8 @@ import { useNotify } from '../lib/notify'
 import { todayISO, usePrefs } from '../lib/prefs'
 import { Link, navigate, useLocation } from '../lib/router'
 import BarChart from '../components/BarChart'
+import { ExerciseGuideButton } from '../components/ExerciseGuide'
+import { GROUPS, label } from '../components/ExercisePicker'
 import LineChart from '../components/LineChart'
 import {
   Alert, Avatar, Badge, Button, Card, DAYS, Empty, ErrorBox, Field, Input, Loader, Modal, Page, Progress, Select, StatusBadge, Textarea,
@@ -295,7 +297,12 @@ function NewExerciseModal({ open, onClose, onCreated }) {
       <div className="stack">
         <div className="grid grid-2">
           <Field label={t('Name')} error={errors.name}><Input value={form.name} onChange={set('name')} /></Field>
-          <Field label={t('Muscle group')} error={errors.muscle_group}><Input value={form.muscle_group} onChange={set('muscle_group')} placeholder="chest" /></Field>
+          <Field label={t('Muscle group')} error={errors.muscle_group}>
+            <Select value={form.muscle_group} onChange={set('muscle_group')}>
+              <option value="">{t('Choose...')}</option>
+              {GROUPS.map((g) => <option key={g} value={g}>{t(label(g))}</option>)}
+            </Select>
+          </Field>
         </div>
         <div className="grid grid-2">
           <Field label={t('Equipment')}><Input value={form.equipment} onChange={set('equipment')} /></Field>
@@ -311,6 +318,16 @@ function NewExerciseModal({ open, onClose, onCreated }) {
         <Field label={t('Instructions')}><Textarea value={form.instructions} onChange={set('instructions')} /></Field>
       </div>
     </Modal>
+  )
+}
+
+/** Picture, steps and video of the chosen exercise; the trainer's own link wins. */
+function RowGuide({ ex, video }) {
+  if (!ex) return null
+  return (
+    <div className="builder-guide">
+      <ExerciseGuideButton ex={{ ...ex, video_url: video || ex.video_url }} />
+    </div>
   )
 }
 
@@ -435,6 +452,7 @@ function ProgramBuilder({ plan, athleteId, trainees, onClose, onSaved }) {
         <div className="builder">
           {rows.map((r, i) => (
             <div key={r.key} className="builder-row">
+              <RowGuide ex={library.find((e) => e.exercise_id === Number(r.exercise_id))} video={r.video_url} />
               <Field label={t('Day')} error={rowError(i, 'day_of_week')}>
                 <Select value={r.day_of_week} onChange={(e) => setRow(r.key, { day_of_week: e.target.value })}>
                   {DAYS.map((d, j) => <option key={d} value={j + 1}>{t(d)}</option>)}
@@ -444,8 +462,8 @@ function ProgramBuilder({ plan, athleteId, trainees, onClose, onSaved }) {
                 <Select value={r.exercise_id} onChange={(e) => setRow(r.key, { exercise_id: e.target.value })}>
                   <option value="">{t('Choose...')}</option>
                   {Object.entries(groups).map(([g, list]) => (
-                    <optgroup key={g} label={t(g)}>
-                      {list.map((e) => <option key={e.exercise_id} value={e.exercise_id}>{e.name}</option>)}
+                    <optgroup key={g} label={t(label(g))}>
+                      {list.map((e) => <option key={e.exercise_id} value={e.exercise_id}>{t(e.name)}</option>)}
                     </optgroup>
                   ))}
                 </Select>
