@@ -55,7 +55,8 @@ class DemoResetTest extends TestCase
         $stats = app(WorkoutLogger::class)->stats($omar);
         $this->assertSame([], collect($stats['muscles']['today'])->all());
         $this->assertNotEmpty($stats['muscles']['month']);
-        $this->assertGreaterThanOrEqual(9, $stats['streak_weeks']);
+        $this->assertSame(3, $stats['weekly']['goal']);
+        $this->assertGreaterThanOrEqual(6, $stats['weekly']['streak_weeks']);
         $today = CarbonImmutable::now(config('fitsync.timezone'))->toDateString();
         $this->assertSame(0, $omar->workoutSessions()->whereDate('session_date', '>=', $today)->count());
     }

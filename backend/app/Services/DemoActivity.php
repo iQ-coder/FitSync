@@ -111,12 +111,14 @@ class DemoActivity
                 $this->clear($omar);
                 $this->plans($omar);
                 $count += $this->workouts($omar, self::OMAR, [1, 3, 5], 18, 10, true);
+                $this->weeklyGoal($omar, 3);
                 $this->meals($omar);
                 $this->weights($omar, 72.0, 0.35, 78);
             }
             if ($lina) {
                 $this->clear($lina);
                 $count += $this->workouts($lina, self::LINA, [2, 6], 8, 8, false);
+                $this->weeklyGoal($lina, 2);
                 $this->weights($lina, 68.4, -0.4, 62);
             }
 
@@ -135,7 +137,14 @@ class DemoActivity
         Routine::where('athlete_id', $athlete->athlete_id)->delete();
         TrainingLog::where('athlete_id', $athlete->athlete_id)->delete();
         $athlete->mealLogs()->delete();
+        $athlete->weeklyGoals()->delete();
         ProgressWeight::where('athlete_id', $athlete->athlete_id)->delete();
+    }
+
+    private function weeklyGoal(Athlete $athlete, int $days): void
+    {
+        $week = CarbonImmutable::now(config('fitsync.timezone'))->startOfWeek(CarbonImmutable::MONDAY)->subWeeks(11);
+        $athlete->weeklyGoals()->create(['from_week' => $week->toDateString(), 'days' => $days]);
     }
 
     /** The trainer's plan as first published, and both plans dated so they are running today. */
@@ -193,8 +202,9 @@ class DemoActivity
             }
         }
 
-        // Everyone misses a day sometimes.
-        $days = array_values(array_filter($days, fn ($n) => $n % 10 !== 6, ARRAY_FILTER_USE_KEY));
+        // One missed day early on: the weekly streak runs since then.
+        unset($days[6]);
+        $days = array_values($days);
 
         $titles = array_keys($program);
         $count = 0;
@@ -204,6 +214,8 @@ class DemoActivity
             $turn = intdiv($n, count($titles));
             $turns = max(1, intdiv(count($days) - 1, count($titles)));
             $progress = fn (int $i) => min(1, max(0, intdiv($turn + $i % 3, 3) * 3 - $i % 3) / $turns);
+            // Every planned rep done: the weight goes up the next time (see the weight hints).
+            $full = fn (int $i) => ($turn + $i % 3) % 3 === 2;
             $start = $day->setTime($hour, 5 + ($n * 7) % 40);
             $this->logger->record($athlete, [
                 'title' => $title,
@@ -213,7 +225,7 @@ class DemoActivity
                 'exercises' => array_map(fn ($row, $i) => [
                     'exercise_id' => $ids[$row[0]],
                     'rest_seconds' => $row[1],
-                    'sets' => $this->sets($row, $progress($i), $n, true),
+                    'sets' => $this->sets($row, $progress($i), $n, ! $full($i)),
                 ], $program[$title], array_keys($program[$title])),
             ]);
             $count++;

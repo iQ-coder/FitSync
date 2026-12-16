@@ -115,6 +115,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::get('/workouts', [WorkoutController::class, 'index']);
         Route::post('/workouts', [WorkoutController::class, 'store']);
         Route::get('/workouts/stats', [WorkoutController::class, 'stats']);
+        Route::put('/workouts/weekly-goal', [WorkoutController::class, 'saveWeeklyGoal']);
         Route::get('/workouts/previous', [WorkoutController::class, 'previous']);
         Route::get('/workouts/{id}', [WorkoutController::class, 'show'])->whereNumber('id');
         Route::patch('/workouts/{id}', [WorkoutController::class, 'update'])->whereNumber('id');
