@@ -6,6 +6,9 @@ json=(-H 'Content-Type: application/json' -H 'Accept: application/json')
 field() { sed -n "s/.*\"$1\":\"\([^\"]*\)\".*/\1/p"; }
 
 curl -sf "$site/" | grep -q '<div id="root">' && echo "app: ok"
+# The built app must call /api on its own address (Git Bash on Windows can turn "/api" into a folder path).
+script=$(curl -sf "$site/" | grep -o "assets/index-[^\"]*\.js" | head -1)
+curl -sf "$site/$script" | grep -E "[\"'\`]/api[\"'\`]\.replace" >/dev/null && echo "app calls its own API: ok" || { echo "app calls the wrong API address"; exit 1; }
 curl -sf "$site/manifest.webmanifest" | grep -q '"standalone"' && echo "manifest: ok"
 curl -sf "$site/sw.js" | grep -q 'fitsync-shell' && echo "service worker: ok"
 
