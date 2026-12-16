@@ -1572,6 +1572,8 @@ const ar = {
   'No new records yet this week.': 'لا أرقام قياسية جديدة هذا الأسبوع بعد.',
   'No new records in this week.': 'لا أرقام قياسية جديدة في هذا الأسبوع.',
   'This week ends on {date}. The week before is shown in full.': 'ينتهي هذا الأسبوع في {date}. أما الأسبوع السابق فيظهر كاملًا.',
+  'Water per day': 'الماء يوميًا',
+  'No water logged': 'لم يُسجّل ماء',
 }
 
 export default ar

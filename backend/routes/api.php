@@ -24,6 +24,7 @@ use App\Http\Controllers\Api\SlotController;
 use App\Http\Controllers\Api\SupplementController;
 use App\Http\Controllers\Api\TrainerController;
 use App\Http\Controllers\Api\VerificationController;
+use App\Http\Controllers\Api\WaterController;
 use App\Http\Controllers\Api\WeeklySummaryController;
 use App\Http\Controllers\Api\WorkoutCommentController;
 use App\Http\Controllers\Api\WorkoutController;
@@ -136,6 +137,10 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::get('/supplements/scans', [SupplementController::class, 'history']);
         Route::patch('/supplements/scans/{id}', [SupplementController::class, 'saveChecks'])->whereNumber('id');
 
+        Route::get('/water', [WaterController::class, 'show']);
+        Route::post('/water', [WaterController::class, 'add']);
+        Route::delete('/water', [WaterController::class, 'reset']);
+        Route::post('/water/import', [WaterController::class, 'import']);
         Route::get('/weekly-summary', WeeklySummaryController::class);
 
         // Meal tracking

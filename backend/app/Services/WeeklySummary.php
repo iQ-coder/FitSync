@@ -53,6 +53,11 @@ class WeeklySummary
         $inWeek = $athlete->progressWeights()->whereDate('date', '>=', $from)->whereDate('date', '<=', $to)->orderByDesc('date')->value('weight');
         $before = $inWeek === null ? null : $athlete->progressWeights()->whereDate('date', '<', $from)->orderByDesc('date')->value('weight');
 
+        $water = $athlete->waterLogs()->where('ml', '>', 0)->where('date', '>=', $from)->where('date', '<=', $to)->pluck('ml', 'date');
+        if ($water->count() > 1) {
+            $water->forget(CarbonImmutable::now($start->getTimezone())->toDateString());
+        }
+
         return [
             'workouts' => $sessions->count(),
             'training_days' => $sessions->map(fn ($s) => $s->session_date->toDateString())->unique()->count(),
@@ -62,6 +67,7 @@ class WeeklySummary
             'food_days' => $days,
             'avg_calories' => $days ? round($meals->sum('calories') / $days) : null,
             'avg_protein_g' => $days ? round($meals->sum('protein_g') / $days) : null,
+            'avg_water_ml' => $water->isEmpty() ? null : (int) round($water->avg()),
             'weight' => $inWeek === null ? null : (float) $inWeek,
             'weight_change' => $before === null ? null : round((float) $inWeek - (float) $before, 1),
         ];

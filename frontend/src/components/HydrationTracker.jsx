@@ -1,48 +1,71 @@
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import api, { errorMessage } from '../services/api'
+import { useNotify } from '../lib/notify'
 import { usePrefs } from '../lib/prefs'
 
 const GOAL = 2500
-const KEEP_DAYS = 30
 
-// Water is kept on this device, separately for each account and each day.
-const storageKey = () => `fitsync-water-${localStorage.getItem('fitsync-user-id') || 'guest'}`
-
-function readDays() {
+/** Water used to be kept on the device only. Sends those days to the account once. */
+async function moveOldDays() {
+  const key = `fitsync-water-${localStorage.getItem('fitsync-user-id') || 'guest'}`
+  const saved = localStorage.getItem(key)
+  if (!saved) return
+  let days = []
   try {
-    const days = JSON.parse(localStorage.getItem(storageKey()))
-    return days && typeof days === 'object' ? days : {}
+    days = Object.entries(JSON.parse(saved)).map(([date, ml]) => ({ date, ml: Number(ml) })).filter((d) => d.ml > 0)
   } catch {
-    return {}
+    // Unreadable: nothing to keep.
   }
+  if (days.length) await api.post('/water/import', { days })
+  localStorage.removeItem(key)
 }
 
-function saveDay(date, ml) {
-  try {
-    const days = Object.entries({ ...readDays(), [date]: ml }).sort().slice(-KEEP_DAYS)
-    localStorage.setItem(storageKey(), JSON.stringify(Object.fromEntries(days)))
-    localStorage.removeItem('fitsync-water') // the old single counter that never reset
-  } catch {
-    // Storage is full or blocked: the counter still works until the page closes.
-  }
-}
-
-/** Water for one day (YYYY-MM-DD). Give it key={date} so each day starts from its own value. */
+/** Water for one day (YYYY-MM-DD), saved in the account. Give it key={date} so each day starts fresh. */
 function HydrationTracker({ date }) {
   const { t, number } = usePrefs()
-  const [water, setWater] = useState(() => Number(readDays()[date]) || 0)
+  const { toast } = useNotify()
+  const [water, setWater] = useState(null) // null: not loaded yet
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    let current = true
+    const load = () =>
+      api.get('/water', { params: { date } }).then(
+        (res) => current && setWater(res.data.ml),
+        () => current && setWater((ml) => ml ?? 0),
+      )
+    moveOldDays().catch(() => {}).then(load)
+    // Coming back to the app: another device may have added some.
+    const onShow = () => document.visibilityState === 'visible' && load()
+    document.addEventListener('visibilitychange', onShow)
+    return () => {
+      current = false
+      document.removeEventListener('visibilitychange', onShow)
+    }
+  }, [date])
 
   const goal = GOAL
-  const percentage = Math.min((water / goal) * 100, 100)
+  const percentage = Math.min(((water || 0) / goal) * 100, 100)
 
-  function change(ml) {
-    setWater(ml)
-    saveDay(date, ml)
+  const save = async (shown, request) => {
+    const before = water
+    setWater(shown)
+    setBusy(true)
+    try {
+      const res = await request()
+      setWater(res.data.ml)
+    } catch (e) {
+      setWater(before)
+      toast(t(errorMessage(e)), 'error')
+    } finally {
+      setBusy(false)
+    }
   }
 
-  function addWater(amount) {
-    change(water + amount)
-  }
+  const addWater = (ml) => save(water + ml, () => api.post('/water', { date, ml }))
+  const reset = () => save(0, () => api.delete('/water', { params: { date } }))
+  const waiting = busy || water === null
 
   return (
     <section className="hydration-card">
@@ -56,7 +79,7 @@ function HydrationTracker({ date }) {
       </div>
 
       <div className="water-total">
-        <strong>{number(water)} {t('ml')}</strong>
+        <strong>{water === null ? '…' : number(water)} {t('ml')}</strong>
         <span> / {number(goal)} {t('ml')}</span>
       </div>
 
@@ -72,18 +95,19 @@ function HydrationTracker({ date }) {
       </p>
 
       <div className="water-actions">
-        <button type="button" onClick={() => addWater(250)}>
+        <button type="button" disabled={waiting} onClick={() => addWater(250)}>
           +{number(250)} {t('ml')}
         </button>
 
-        <button type="button" onClick={() => addWater(500)}>
+        <button type="button" disabled={waiting} onClick={() => addWater(500)}>
           +{number(500)} {t('ml')}
         </button>
 
         <button
           type="button"
           className="water-reset"
-          onClick={() => change(0)}
+          disabled={waiting}
+          onClick={reset}
         >
           {t('Reset')}
         </button>
