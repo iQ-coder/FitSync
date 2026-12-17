@@ -2012,6 +2012,12 @@ textarea.input {
 /* ---------------------------------------------------------------- print */
 
 @media print {
+  :root,
+  :root body {
+    color-scheme: light;
+    background: #fff !important;
+  }
+
   body * {
     visibility: hidden;
   }
@@ -3550,4 +3556,70 @@ textarea.input {
 .scanned-food small {
   margin-top: 4px;
   color: var(--text-secondary);
+}
+
+/* Package codes: one label per physical package */
+.package-owner {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.code-list {
+  max-height: 45vh;
+  overflow: auto;
+}
+
+.label-sheet {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.package-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  border: 1px dashed #999;
+  border-radius: 6px;
+  background: #fff;
+  color: #000;
+  break-inside: avoid;
+}
+
+.package-label span,
+.package-label strong {
+  display: block;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.package-label .mono {
+  font-size: 10px;
+}
+
+.label-sheet.print-sheet {
+  display: none;
+}
+
+@media print {
+  body:has(> .print-sheet) {
+    background: #fff;
+  }
+
+  body:has(> .print-sheet) > :not(.print-sheet) {
+    display: none;
+  }
+
+  .label-sheet.print-sheet {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    margin: 0;
+  }
+
+  .print-sheet * {
+    visibility: visible;
+  }
 }

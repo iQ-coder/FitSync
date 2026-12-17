@@ -134,6 +134,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::get('/nutrition-plans', [AthleteNutritionController::class, 'plans']);
 
         Route::post('/supplements/verify', [SupplementController::class, 'verify'])->middleware('throttle:30,1');
+        Route::post('/supplements/packages/{code}/claim', [SupplementController::class, 'claim'])->middleware('throttle:30,1');
+        Route::delete('/supplements/packages/{code}/claim', [SupplementController::class, 'unclaim'])->middleware('throttle:30,1');
         Route::get('/supplements/scans', [SupplementController::class, 'history']);
         Route::patch('/supplements/scans/{id}', [SupplementController::class, 'saveChecks'])->whereNumber('id');
 
@@ -305,5 +307,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::get('/supplements', [SupplementController::class, 'supplements']);
         Route::post('/supplements', [SupplementController::class, 'storeSupplement']);
         Route::put('/supplements/{id}', [SupplementController::class, 'updateSupplement'])->whereNumber('id');
+        Route::get('/supplements/{id}/packages', [SupplementController::class, 'packages'])->whereNumber('id');
+        Route::post('/supplements/{id}/packages', [SupplementController::class, 'storePackages'])->whereNumber('id');
     });
 });

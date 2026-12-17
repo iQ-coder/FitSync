@@ -27,6 +27,11 @@ class Supplement extends Model
         return $this->hasMany(SupplementScan::class, 'supplement_id', 'supplement_id');
     }
 
+    public function packages(): HasMany
+    {
+        return $this->hasMany(SupplementPackage::class, 'supplement_id', 'supplement_id');
+    }
+
     public function toApiArray(bool $withCode = false): array
     {
         $data = [

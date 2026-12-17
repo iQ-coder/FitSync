@@ -133,7 +133,7 @@ class AdminController extends Controller
             'revenue_this_month' => (float) Payment::where('status', 'paid')->where('payment_date', '>=', now()->startOfMonth())->sum('amount'),
             'scans_this_month' => SupplementScan::where('scan_date', '>=', now()->startOfMonth())->count(),
             'suspicious_scans_this_month' => SupplementScan::where('scan_date', '>=', now()->startOfMonth())
-                ->where('verification_result', '!=', 'authentic')->count(),
+                ->whereIn('verification_result', ['unknown', 'expired', 'unverified_distributor', 'already_claimed', 'checks_failed'])->count(),
         ]);
     }
 }
