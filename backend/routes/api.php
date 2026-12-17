@@ -203,7 +203,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::get('/slots', [SlotController::class, 'index']);
         Route::post('/bookings/{id}/accept', [BookingController::class, 'accept'])->whereNumber('id');
         Route::post('/bookings/{id}/reject', [BookingController::class, 'reject'])->whereNumber('id');
-        Route::get('/attendance', [AttendanceController::class, 'index']);
+        Route::get('/session-attendance', [AttendanceController::class, 'index']);
         Route::put('/bookings/{id}/attendance', [AttendanceController::class, 'update'])->whereNumber('id');
         Route::post('/slots/{id}/attendance/all', [AttendanceController::class, 'allCame'])->whereNumber('id');
         Route::post('/bookings/{id}/mark-paid', [BookingController::class, 'markPaid'])->whereNumber('id');
