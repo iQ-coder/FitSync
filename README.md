@@ -26,6 +26,7 @@ FitSync is a fitness platform built as a junior project at Al-Sham Private Unive
   - Time slots and booking with an online card or cash payment.
   - **Classes:** gyms and trainers publish group classes (name, type, level, coach, room, what to bring), and athletes see them on a weekly timetable.
   - Cancellation rule for card payments: free until 12 hours before the session, half back after that. The athlete gets everything back when the provider cancels or has moved the session.
+  - Attendance: trainers, nutritionists and gyms mark who came (a gym check-in does it automatically) and see who often misses their sessions.
   - Two sessions at the same time cannot be booked. Athletes get a reminder the day before and one hour before, and can add a session to their phone's calendar.
   - When a slot is full, FitSync suggests other slots, and athletes can join a waiting list. A free seat is held for the first in line for up to 2 hours, then goes to the next.
   - Online sessions take place in Jitsi video rooms, with chat as a fallback.
@@ -133,7 +134,7 @@ On a phone, use **Settings > Install the app** to put FitSync on the home screen
 
 ```bash
 cd backend
-php artisan test              # 141 feature tests, in-memory SQLite
+php artisan test              # 147 feature tests, in-memory SQLite
 ```
 
 ## Demo data

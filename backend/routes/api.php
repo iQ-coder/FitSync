@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AdminController;
 use App\Http\Controllers\Api\AthleteNutritionController;
 use App\Http\Controllers\Api\AthleteTrainingController;
+use App\Http\Controllers\Api\AttendanceController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BookingController;
 use App\Http\Controllers\Api\ClassController;
@@ -202,7 +203,9 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::get('/slots', [SlotController::class, 'index']);
         Route::post('/bookings/{id}/accept', [BookingController::class, 'accept'])->whereNumber('id');
         Route::post('/bookings/{id}/reject', [BookingController::class, 'reject'])->whereNumber('id');
-        Route::post('/bookings/{id}/complete', [BookingController::class, 'complete'])->whereNumber('id');
+        Route::get('/attendance', [AttendanceController::class, 'index']);
+        Route::put('/bookings/{id}/attendance', [AttendanceController::class, 'update'])->whereNumber('id');
+        Route::post('/slots/{id}/attendance/all', [AttendanceController::class, 'allCame'])->whereNumber('id');
         Route::post('/bookings/{id}/mark-paid', [BookingController::class, 'markPaid'])->whereNumber('id');
 
         // Publishing slots requires an approved certificate (trainers / nutritionists).

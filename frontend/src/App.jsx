@@ -23,6 +23,7 @@ import Notifications from './pages/Notifications'
 import Settings from './pages/Settings'
 import Verification from './pages/Verification'
 import Slots from './pages/Slots'
+import Attendance from './pages/Attendance'
 import { Programs, TraineeDetail, Trainees } from './pages/Trainer'
 import { ClientDetail, Clients, DietPlans } from './pages/Nutritionist'
 import { CheckIn, Equipment, Gyms, GymTrainers, Members, Reports } from './pages/GymOwner'
@@ -62,6 +63,7 @@ const ROUTES = [
   ['/payments', () => <Payments />, ['athlete']],
 
   ['/slots', () => <Slots />, PROVIDERS],
+  ['/attendance', () => <Attendance />, PROVIDERS],
   ['/verification', () => <Verification />, ['trainer', 'nutritionist']],
   ['/trainees', () => <Trainees />, ['trainer']],
   ['/trainees/:id', (p) => <TraineeDetail id={p.id} />, ['trainer']],

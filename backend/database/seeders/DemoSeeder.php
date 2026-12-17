@@ -290,6 +290,15 @@ class DemoSeeder extends Seeder
         Review::create(['athlete_id' => $otherAthlete->athlete_id, 'booking_id' => $past3->booking_id, 'trainer_id' => $trainer2->trainer_id, 'rating' => 4,
             'comment' => 'Hard but fun HIIT session. Connection dropped once but we continued in chat.']);
 
+        // Attendance: last week's class is marked, yesterday's is still open.
+        $yoga = ['gym_id' => $gym->gym_id, 'title' => 'Morning Yoga', 'class_type' => 'yoga', 'level' => 'all', 'price' => 12000, 'room' => 'Studio 1'];
+        $lastWeek = $this->slot($yoga, $today->subDays(6)->setTime(7, 0), 60, 'in_person', 14);
+        $this->booking($otherAthlete, $lastWeek, 'completed', 'card');
+        $this->booking($thirdAthlete, $lastWeek, 'completed', 'card', 'missed');
+        $yesterday = $this->slot($yoga, $today->subDay()->setTime(7, 0), 60, 'in_person', 14);
+        $this->booking($otherAthlete, $yesterday, 'confirmed', 'card');
+        $this->booking($thirdAthlete, $yesterday, 'confirmed', 'card');
+
         $pastGym = $this->slot(['gym_id' => $gym->gym_id], $today->subDays(3)->setTime(8, 0), 60, 'in_person', 15, 'open');
         $pg = $this->booking($otherAthlete, $pastGym, 'completed', 'cash');
         Review::create(['athlete_id' => $otherAthlete->athlete_id, 'booking_id' => $pg->booking_id, 'gym_id' => $gym->gym_id, 'rating' => 4, 'comment' => 'Clean gym, a bit crowded at 8am.']);
@@ -424,7 +433,7 @@ class DemoSeeder extends Seeder
         ]);
     }
 
-    private function booking(Athlete $athlete, AvailabilitySlot $slot, string $status, string $method): Booking
+    private function booking(Athlete $athlete, AvailabilitySlot $slot, string $status, string $method, ?string $attendance = null): Booking
     {
         $price = $slot->effectivePrice();
 
@@ -440,6 +449,7 @@ class DemoSeeder extends Seeder
             'ends_at' => $slot->end_time,
             'price' => $price,
             'status' => $status,
+            'attendance' => $attendance ?? ($status === 'completed' ? 'attended' : null),
         ]);
 
         $slot->increment('booked_count');

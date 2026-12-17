@@ -102,6 +102,7 @@ function ProviderHome({ d, reload, role }) {
           <Link to="/verification" className="link-btn">{t('Go to verification')}</Link>
         </Alert>
       )}
+      <AttendanceAlert count={d.attendance_to_mark} />
       <Grid cols={4}>
         <Stat label={t(role === 'trainer' ? 'Active trainees' : 'Active clients')} icon="♙" value={d.clients_count} />
         <Stat label={t('Pending requests')} icon="◷" value={d.pending_requests} tone={d.pending_requests ? 'yellow' : null} />
@@ -137,6 +138,17 @@ function ProviderHome({ d, reload, role }) {
   )
 }
 
+function AttendanceAlert({ count }) {
+  const { t } = usePrefs()
+  if (!count) return null
+  return (
+    <Alert tone="info">
+      {t('Who came? Attendance to mark: {n}', { n: count })}{' '}
+      <Link to="/attendance" className="link-btn">{t('Mark attendance')}</Link>
+    </Alert>
+  )
+}
+
 function OwnerHome({ d, reload }) {
   const { t, money } = usePrefs()
   return (
@@ -146,6 +158,7 @@ function OwnerHome({ d, reload }) {
           {t('Add your first gym to start selling memberships.')} <Link to="/gyms" className="link-btn">{t('Add gym')}</Link>
         </Alert>
       )}
+      <AttendanceAlert count={d.attendance_to_mark} />
       <Grid cols={4}>
         <Stat label={t('Active members')} icon="♙" value={d.active_members} hint={t('{count} gyms', { count: d.gyms_count })} />
         <Stat label={t('Check-ins today')} icon="⌗" value={d.check_ins_today} />

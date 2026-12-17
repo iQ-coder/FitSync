@@ -31,6 +31,10 @@ class ReviewController extends Controller
             return response()->json(['message' => 'You can review a session after it has taken place.'], 409);
         }
 
+        if ($booking->attendance === 'missed') {
+            return response()->json(['message' => 'You were marked as not there, so you cannot review this session.'], 409);
+        }
+
         $review = Review::create([
             'athlete_id' => $athlete->athlete_id,
             'booking_id' => $booking->booking_id,
