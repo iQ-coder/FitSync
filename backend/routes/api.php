@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\AthleteNutritionController;
 use App\Http\Controllers\Api\AthleteTrainingController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BookingController;
+use App\Http\Controllers\Api\ClassController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\DirectoryController;
 use App\Http\Controllers\Api\ExerciseController;
@@ -84,6 +85,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::delete('/reminders/{id}', [ReminderController::class, 'destroy'])->whereNumber('id');
 
     // Bookings: athletes and providers see their own; both may cancel and join.
+    Route::get('/classes', [ClassController::class, 'index']);
     Route::get('/bookings', [BookingController::class, 'index']);
     Route::get('/bookings/{id}', [BookingController::class, 'show'])->whereNumber('id');
     Route::post('/bookings/{id}/cancel', [BookingController::class, 'cancel'])->whereNumber('id');

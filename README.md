@@ -24,6 +24,8 @@ FitSync is a fitness platform built as a junior project at Al-Sham Private Unive
   - Search and filter trainers, nutritionists and gyms. Profiles, reviews and ratings.
   - **Gyms near me:** a map of real gyms around the user (or around a chosen Syrian city), from OpenStreetMap, together with the FitSync gyms that can be booked online.
   - Time slots and booking with an online card or cash payment.
+  - **Classes:** gyms and trainers publish group classes (name, type, level, coach, room, what to bring), and athletes see them on a weekly timetable.
+  - Two sessions at the same time cannot be booked.
   - When a slot is full, FitSync suggests other slots.
   - Online sessions take place in Jitsi video rooms, with chat as a fallback.
 - **Payments**
@@ -138,7 +140,7 @@ Every demo account uses the password **`DemoPassword!123`**.
 | Role | Email |
 |------|-------|
 | Admin | `admin@fitsync.test` |
-| Athlete | `athlete@example.test` (also `other@example.test`) |
+| Athlete | `athlete@example.test` (also `other@example.test` and `sami@example.test`) |
 | Trainer | `trainer@example.test` (also `rania.trainer@example.test`) |
 | Trainer awaiting verification | `new.trainer@example.test` |
 | Nutritionist | `nutritionist@example.test` |

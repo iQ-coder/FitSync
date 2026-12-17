@@ -14,7 +14,12 @@ class AvailabilitySlot extends Model
     protected $fillable = [
         'trainer_id', 'nutritionist_id', 'gym_id', 'start_time', 'end_time',
         'session_mode', 'capacity', 'booked_count', 'price', 'status',
+        'title', 'class_type', 'level', 'description', 'room', 'what_to_bring', 'coach_trainer_id',
     ];
+
+    public const CLASS_TYPES = ['yoga', 'pilates', 'hiit', 'spinning', 'strength', 'boxing', 'dance', 'stretching', 'other'];
+
+    public const LEVELS = ['all', 'beginner', 'intermediate', 'advanced'];
 
     protected $casts = [
         'start_time' => 'datetime',
@@ -37,6 +42,12 @@ class AvailabilitySlot extends Model
     public function gym(): BelongsTo
     {
         return $this->belongsTo(Gym::class, 'gym_id', 'gym_id');
+    }
+
+    /** The trainer who teaches a gym's class. */
+    public function coach(): BelongsTo
+    {
+        return $this->belongsTo(Trainer::class, 'coach_trainer_id', 'trainer_id');
     }
 
     public function bookings(): HasMany
@@ -130,6 +141,15 @@ class AvailabilitySlot extends Model
             'seats_left' => $this->seatsLeft(),
             'price' => $this->effectivePrice(),
             'status' => $this->status,
+            'title' => $this->title,
+            'class_type' => $this->class_type,
+            'level' => $this->level,
+            'description' => $this->description,
+            'room' => $this->room,
+            'what_to_bring' => $this->what_to_bring,
+            'coach_trainer_id' => $this->coach_trainer_id,
+            'coach_name' => $this->title ? ($this->trainer ?? $this->coach)?->user?->name : null,
+            'location' => $this->session_mode === 'online' ? null : ($this->trainer ?? $this->gym)?->location,
         ];
     }
 }

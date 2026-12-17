@@ -5,7 +5,8 @@ import { useApi } from '../lib/hooks'
 import { useNotify } from '../lib/notify'
 import { TIMEZONE, dayKey, shiftISO, todayISO, usePrefs } from '../lib/prefs'
 import { Link } from '../lib/router'
-import { Alert, Badge, Button, Card, Empty, ErrorBox, Field, Input, Loader, Modal, Page, Select, StatusBadge, Tabs } from '../components/ui'
+import { CLASS_TYPES, LEVELS } from '../lib/classes'
+import { Alert, Badge, Button, Card, Empty, ErrorBox, Field, Input, Loader, Modal, Page, Select, StatusBadge, Tabs, Textarea } from '../components/ui'
 
 /** "2026-12-20" + "18:30" in Damascus time -> ISO string with the right offset. */
 function toIso(date, time) {
@@ -37,15 +38,36 @@ function SlotForm({ slot, gyms, onClose, onSaved }) {
     price: slot ? slot.price : '',
     repeat_weeks: 0,
     gym_id: slot?.gym_id || gyms?.[0]?.gym_id || '',
+    title: slot?.title || '',
+    class_type: slot?.class_type || 'yoga',
+    level: slot?.level || 'all',
+    description: slot?.description || '',
+    room: slot?.room || '',
+    what_to_bring: slot?.what_to_bring || '',
+    coach_trainer_id: slot?.coach_trainer_id || '',
   })
+  const [isClass, setIsClass] = useState(Boolean(slot?.title))
+  const trainers = useApi(isOwner && isClass && form.gym_id ? `/owner/gyms/${form.gym_id}/trainers` : null)
   const [errors, setErrors] = useState({})
   const [busy, setBusy] = useState(false)
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
 
   const submit = async () => {
+    if (isClass && !form.title.trim()) return setErrors({ title: t('Give the class a name.') })
     setBusy(true)
     setErrors({})
     const payload = {
+      title: isClass ? form.title.trim() : null,
+      ...(isClass
+        ? {
+            class_type: form.class_type,
+            level: form.level,
+            description: form.description.trim() || null,
+            room: form.room.trim() || null,
+            what_to_bring: form.what_to_bring.trim() || null,
+            coach_trainer_id: Number(form.coach_trainer_id) || null,
+          }
+        : {}),
       start_time: toIso(form.date, form.start),
       end_time: toIso(form.date, form.end),
       session_mode: isOwner ? 'in_person' : form.session_mode,
@@ -111,6 +133,52 @@ function SlotForm({ slot, gyms, onClose, onSaved }) {
             <Input type="number" min="0" value={form.price} onChange={set('price')} />
           </Field>
         </div>
+        <label className="check-row">
+          <input type="checkbox" checked={isClass} onChange={(e) => setIsClass(e.target.checked)} />
+          <span>{t('This is a class (shown on the class timetable)')}</span>
+        </label>
+        {isClass && (
+          <>
+            <div className="grid grid-3">
+              <Field label={t('Class name')} error={errors.title}>
+                <Input value={form.title} onChange={set('title')} maxLength={80} placeholder={t('e.g. Morning Yoga')} />
+              </Field>
+              <Field label={t('Type')} error={errors.class_type}>
+                <Select value={form.class_type} onChange={set('class_type')}>
+                  {Object.entries(CLASS_TYPES).map(([k, c]) => (
+                    <option key={k} value={k}>{t(c.label)}</option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label={t('Level')} error={errors.level}>
+                <Select value={form.level} onChange={set('level')}>
+                  {Object.entries(LEVELS).map(([k, l]) => (
+                    <option key={k} value={k}>{t(l)}</option>
+                  ))}
+                </Select>
+              </Field>
+              {isOwner && (
+                <Field label={t('Coach')} error={errors.coach_trainer_id}>
+                  <Select value={form.coach_trainer_id} onChange={set('coach_trainer_id')}>
+                    <option value="">{t('Not chosen')}</option>
+                    {(trainers.data?.data || []).filter((x) => x.certification_status === 'approved').map((x) => (
+                      <option key={x.id} value={x.id}>{x.name}</option>
+                    ))}
+                  </Select>
+                </Field>
+              )}
+              <Field label={t('Room')} error={errors.room}>
+                <Input value={form.room} onChange={set('room')} maxLength={60} />
+              </Field>
+              <Field label={t('What to bring')} error={errors.what_to_bring}>
+                <Input value={form.what_to_bring} onChange={set('what_to_bring')} maxLength={150} placeholder={t('e.g. mat, towel')} />
+              </Field>
+            </div>
+            <Field label={t('Description')} error={errors.description}>
+              <Textarea value={form.description} onChange={set('description')} maxLength={500} />
+            </Field>
+          </>
+        )}
         {!slot && (
           <Field label={t('Repeat weekly')} hint={t('Creates the same slot for the following weeks.')}>
             <Select value={form.repeat_weeks} onChange={set('repeat_weeks')}>
@@ -204,6 +272,7 @@ export default function Slots() {
                 {list.map((s) => (
                   <tr key={s.slot_id}>
                     <td>
+                      {s.title && <div><strong>{s.title}</strong>{s.coach_name && s.gym_id && <span className="muted small"> · {s.coach_name}</span>}</div>}
                       {dateTime(s.start_time)} – {time(s.end_time)}
                       {user.role === 'gym_owner' && <div className="muted small">{s.provider_name}</div>}
                     </td>

@@ -3,12 +3,14 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\AvailabilitySlot;
 use App\Models\Booking;
 use App\Models\User;
 use App\Services\BookingService;
 use App\Services\Notifier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -17,7 +19,7 @@ use Illuminate\Validation\Rule;
  */
 class BookingController extends Controller
 {
-    private const RELATIONS = ['payment.invoice', 'athlete.user', 'trainer.user', 'nutritionist.user', 'gym.owner.user', 'review'];
+    private const RELATIONS = ['payment.invoice', 'athlete.user', 'trainer.user', 'nutritionist.user', 'gym.owner.user', 'review', 'slot'];
 
     public function __construct(private BookingService $bookings)
     {
@@ -231,19 +233,30 @@ class BookingController extends Controller
             return response()->json(['message' => 'This session has already ended.'], 410);
         }
 
-        if (! $booking->meeting_link) {
-            $room = 'FitSync-'.$booking->booking_id.'-'.Str::lower(Str::random(20));
-            $booking->meeting_link = rtrim((string) config('fitsync.video.base_url'), '/').'/'.$room;
-        }
+        DB::transaction(function () use ($booking, $user) {
+            // Everybody in a group session shares one room, so the first to join creates it for all.
+            AvailabilitySlot::whereKey($booking->slot_id)->lockForUpdate()->first();
+            $group = Booking::where('slot_id', $booking->slot_id)->where('status', 'confirmed')->with('athlete')->get();
 
-        if (! $booking->started_at) {
-            $booking->started_at = now();
+            $booking->meeting_link = $group->firstWhere('meeting_link', '!=', null)?->meeting_link
+                ?? rtrim((string) config('fitsync.video.base_url'), '/').'/FitSync-'.$booking->booking_id.'-'.Str::lower(Str::random(20));
 
-            $other = $booking->isAthlete($user) ? $booking->providerUser() : $booking->athlete?->user;
-            Notifier::send($other, 'Session started', "{$user->name} joined the video session. Join now.", 'booking', '/bookings');
-        }
+            if ($booking->isAthlete($user)) {
+                if (! $booking->started_at) {
+                    $booking->started_at = now();
+                    Notifier::send($booking->providerUser(), 'Session started', "{$user->name} joined the video session. Join now.", 'booking', '/bookings');
+                }
+            } else {
+                // The provider opens the session for every athlete at once.
+                foreach ($group->whereNull('started_at') as $b) {
+                    Notifier::send($b->athlete?->user_id, 'Session started', "{$user->name} joined the video session. Join now.", 'booking', '/bookings');
+                    $b->update(['started_at' => now(), 'meeting_link' => $booking->meeting_link]);
+                }
+                $booking->started_at ??= now();
+            }
 
-        $booking->save();
+            $booking->save();
+        });
 
         return response()->json([
             'message' => 'Session is live.',

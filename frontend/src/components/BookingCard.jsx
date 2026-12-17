@@ -66,10 +66,10 @@ export default function BookingCard({ booking, onChange, compact }) {
 
   return (
     <div className={`booking ${compact ? 'booking-compact' : ''}`}>
-      <div className="booking-icon">{TYPE_ICONS[b.session_type] || '◷'}</div>
+      <div className="booking-icon">{b.class_title ? '▤' : TYPE_ICONS[b.session_type] || '◷'}</div>
       <div className="booking-main">
         <div className="booking-title">
-          <strong>{otherName}</strong>
+          <strong>{b.class_title ? `${b.class_title} · ${otherName}` : otherName}</strong>
           <StatusBadge status={b.status} />
           <Badge tone={b.session_mode === 'online' ? 'blue' : 'gray'}>{t(b.session_mode === 'online' ? 'Online' : 'In person')}</Badge>
           {b.fallback_to_chat && <Badge tone="yellow">{t('Continued in chat')}</Badge>}
@@ -78,7 +78,7 @@ export default function BookingCard({ booking, onChange, compact }) {
           <span>
             {dateTime(b.scheduled_at)} – {time(b.ends_at)}
           </span>
-          <span>{t(b.session_type === 'consultation' ? 'Consultation' : b.session_type === 'gym_session' ? 'Gym session' : 'Training session')}</span>
+          <span>{t(b.class_title ? 'Class' : b.session_type === 'consultation' ? 'Consultation' : b.session_type === 'gym_session' ? 'Gym session' : 'Training session')}</span>
           {!compact && (
             <span>
               {money(b.price)}
@@ -90,6 +90,8 @@ export default function BookingCard({ booking, onChange, compact }) {
               )}
             </span>
           )}
+          {active && b.room && <span>{t('Room')}: {b.room}</span>}
+          {active && isAthlete && b.what_to_bring && <span>{t('Bring')}: {b.what_to_bring}</span>}
           {b.cancel_reason && <span className="muted">“{b.cancel_reason}”</span>}
         </div>
       </div>

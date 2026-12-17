@@ -146,6 +146,7 @@ function SlotList({ slots, onPick }) {
                 <strong>
                   {time(s.start_time)} – {time(s.end_time)}
                 </strong>
+                {s.title && <strong>{s.title}</strong>}
                 <span>{t(s.session_mode === 'online' ? 'Online' : 'In person')}</span>
                 <span>
                   {money(s.price)} · {s.seats_left > 0 ? t('{n} left', { n: s.seats_left }) : t('Full')}

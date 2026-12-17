@@ -130,7 +130,7 @@ export function BookSlotModal({ slot, providerName, onClose, onBooked }) {
   return (
     <Modal
       open
-      title={t('Book session')}
+      title={t(slot.title ? 'Book class' : 'Book session')}
       onClose={onClose}
       footer={
         <Button onClick={submit} busy={busy}>
@@ -140,13 +140,14 @@ export function BookSlotModal({ slot, providerName, onClose, onBooked }) {
     >
       <div className="stack">
         <div className="summary-box">
-          <strong>{providerName || current.provider_name}</strong>
+          <strong>{current.title ? `${current.title} · ${current.provider_name}` : providerName || current.provider_name}</strong>
           <span>
             {dateTime(current.start_time)} – {time(current.end_time)}
           </span>
           <span>
             {t(current.session_mode === 'online' ? 'Online (video)' : 'In person')} · {money(current.price)}
           </span>
+          {current.what_to_bring && <span>{t('Bring')}: {current.what_to_bring}</span>}
         </div>
         {current.trainer_id && <p className="muted small m0">{t('Booking shares your profile, email, health notes, weight, measurements and workouts with this trainer. You can stop this in Settings.')}</p>}
         <PaymentFields method={method} setMethod={setMethod} card={card} setCard={setCard} />
@@ -175,7 +176,7 @@ export function BookSlotModal({ slot, providerName, onClose, onBooked }) {
                   setError(null)
                 }}
               >
-                <strong>{a.provider_name}</strong>
+                <strong>{a.title ? `${a.title} · ${a.provider_name}` : a.provider_name}</strong>
                 <span>
                   {dateTime(a.start_time)} · {money(a.price)} · {t('{n} seats left', { n: a.seats_left })}
                 </span>

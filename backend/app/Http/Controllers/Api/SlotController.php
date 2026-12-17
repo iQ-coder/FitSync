@@ -8,6 +8,7 @@ use App\Models\Booking;
 use App\Models\Gym;
 use App\Models\User;
 use App\Services\BookingService;
+use App\Services\Notifier;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,6 +22,8 @@ use Illuminate\Validation\ValidationException;
  */
 class SlotController extends Controller
 {
+    private const CLASS_FIELDS = ['title', 'class_type', 'level', 'description', 'room', 'what_to_bring', 'coach_trainer_id'];
+
     public function __construct(private BookingService $bookings)
     {
     }
@@ -35,7 +38,7 @@ class SlotController extends Controller
         $scope = $data['scope'] ?? 'upcoming';
 
         $slots = AvailabilitySlot::ownedBy($request->user())
-            ->with(['trainer.user', 'nutritionist.user', 'gym', 'bookings' => fn ($q) => $q->active()->with('athlete.user')])
+            ->with(['trainer.user', 'nutritionist.user', 'gym', 'coach.user', 'bookings' => fn ($q) => $q->active()->with('athlete.user')])
             ->when(isset($data['gym_id']), fn ($q) => $q->where('gym_id', $data['gym_id']))
             ->when($scope === 'upcoming', fn ($q) => $q->where('end_time', '>=', now())->orderBy('start_time'))
             ->when($scope === 'past', fn ($q) => $q->where('end_time', '<', now())->orderByDesc('start_time'))
@@ -63,16 +66,17 @@ class SlotController extends Controller
         $start = CarbonImmutable::parse($data['start_time'])->utc();
         $end = CarbonImmutable::parse($data['end_time'])->utc();
         $repeat = (int) ($data['repeat_weeks'] ?? 0);
+        $class = $this->classFields($data, $owner);
 
-        $created = DB::transaction(function () use ($owner, $start, $end, $repeat, $data) {
+        $created = DB::transaction(function () use ($owner, $start, $end, $repeat, $data, $class) {
             $slots = [];
 
             for ($week = 0; $week <= $repeat; $week++) {
                 $s = $start->addWeeks($week);
                 $e = $end->addWeeks($week);
-                $this->assertNoOverlap($owner, $s, $e);
+                $this->assertNoOverlap($owner + $class, $s, $e);
 
-                $slots[] = AvailabilitySlot::create($owner + [
+                $slots[] = AvailabilitySlot::create($owner + $class + [
                     'start_time' => $s,
                     'end_time' => $e,
                     'session_mode' => $data['session_mode'],
@@ -85,6 +89,8 @@ class SlotController extends Controller
 
             return $slots;
         });
+
+        $this->tellCoach($created[0], count($created));
 
         return response()->json([
             'message' => count($created) > 1 ? count($created).' slots created.' : 'Slot created.',
@@ -106,7 +112,7 @@ class SlotController extends Controller
             'session_mode' => ['sometimes', Rule::in(['in_person', 'online'])],
             'capacity' => ['sometimes', 'integer', 'min:1', 'max:500'],
             'price' => ['sometimes', 'nullable', 'numeric', 'min:0'],
-        ]);
+        ] + $this->classRules());
 
         $start = CarbonImmutable::parse($data['start_time'] ?? $slot->start_time)->utc();
         $end = CarbonImmutable::parse($data['end_time'] ?? $slot->end_time)->utc();
@@ -121,19 +127,23 @@ class SlotController extends Controller
 
         $timeChanged = ! $start->equalTo($slot->start_time) || ! $end->equalTo($slot->end_time);
 
-        if ($timeChanged) {
-            $this->assertNoOverlap($slot->only(['trainer_id', 'nutritionist_id', 'gym_id']), $start, $end, $slot->slot_id);
+        $owner = $slot->only(['trainer_id', 'nutritionist_id', 'gym_id']);
+        $class = array_key_exists('title', $data) ? $this->classFields($data, $owner) : $slot->only(self::CLASS_FIELDS);
+        $newCoach = ($class['coach_trainer_id'] ?? null) && $class['coach_trainer_id'] !== $slot->coach_trainer_id;
+
+        if ($timeChanged || $newCoach) {
+            $this->assertNoOverlap($class + $owner, $start, $end, $slot->slot_id);
         }
 
-        DB::transaction(function () use ($slot, $data, $start, $end, $timeChanged) {
-            $slot->update(array_merge($data, ['start_time' => $start, 'end_time' => $end]));
+        DB::transaction(function () use ($slot, $data, $class, $start, $end, $timeChanged) {
+            $slot->update(array_merge($data, $class, ['start_time' => $start, 'end_time' => $end]));
 
             if ($timeChanged) {
                 // Keep bookings in sync and tell the athletes.
                 foreach ($slot->bookings()->active()->with('athlete')->get() as $booking) {
                     $booking->update(['scheduled_at' => $start, 'ends_at' => $end]);
 
-                    \App\Services\Notifier::send(
+                    Notifier::send(
                         $booking->athlete?->user_id,
                         'Session rescheduled',
                         "{$slot->providerName()} moved your session to ".$start->timezone(config('fitsync.timezone'))->format('D d M, H:i').'.',
@@ -143,6 +153,10 @@ class SlotController extends Controller
                 }
             }
         });
+
+        if ($newCoach) {
+            $this->tellCoach($slot, 1);
+        }
 
         return response()->json([
             'message' => 'Slot updated.',
@@ -174,7 +188,7 @@ class SlotController extends Controller
             'capacity' => ['required', 'integer', 'min:1', 'max:500'],
             'price' => ['sometimes', 'nullable', 'numeric', 'min:0'],
             'repeat_weeks' => ['sometimes', 'integer', 'min:0', 'max:12'],
-        ];
+        ] + $this->classRules();
 
         if ($user->hasRole(User::ROLE_GYM_OWNER)) {
             $rules['gym_id'] = ['required', 'integer'];
@@ -193,6 +207,50 @@ class SlotController extends Controller
         return $data;
     }
 
+    private function classRules(): array
+    {
+        return [
+            'title' => ['sometimes', 'nullable', 'string', 'max:80'],
+            'class_type' => ['required_with:title', 'nullable', Rule::in(AvailabilitySlot::CLASS_TYPES)],
+            'level' => ['sometimes', 'nullable', Rule::in(AvailabilitySlot::LEVELS)],
+            'description' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'room' => ['sometimes', 'nullable', 'string', 'max:60'],
+            'what_to_bring' => ['sometimes', 'nullable', 'string', 'max:150'],
+            'coach_trainer_id' => ['sometimes', 'nullable', 'integer'],
+        ];
+    }
+
+    /** Class details; all empty when the slot has no title, because then it is a normal session. */
+    private function classFields(array $data, array $owner): array
+    {
+        $isClass = filled($data['title'] ?? null);
+        $fields = [];
+        foreach (self::CLASS_FIELDS as $key) {
+            $fields[$key] = $isClass ? ($data[$key] ?? null) : null;
+        }
+        if ($isClass) {
+            $fields['level'] ??= 'all';
+        }
+
+        $fields['coach_trainer_id'] = empty($owner['gym_id']) || ! $fields['coach_trainer_id'] ? null : (int) $fields['coach_trainer_id'];
+        if ($fields['coach_trainer_id'] && ! Gym::find($owner['gym_id'])->trainers()->where('trainers.trainer_id', $fields['coach_trainer_id'])->where('certification_status', 'approved')->exists()) {
+            throw ValidationException::withMessages(['coach_trainer_id' => ['Choose one of the verified trainers of this gym.']]);
+        }
+
+        return $fields;
+    }
+
+    private function tellCoach(AvailabilitySlot $slot, int $weeks): void
+    {
+        if (! $slot->coach_trainer_id) {
+            return;
+        }
+
+        $slot->load(['coach', 'gym']);
+        $when = $slot->start_time->timezone(config('fitsync.timezone'))->format('D d M, H:i');
+        Notifier::send($slot->coach?->user_id, 'You teach a class', "{$slot->gym?->name}: {$slot->title}, {$when}".($weeks > 1 ? " ({$weeks} weeks)." : '.'), 'booking', '/classes');
+    }
+
     private function ownerColumns(User $user, ?int $gymId): array
     {
         return match ($user->role) {
@@ -203,16 +261,18 @@ class SlotController extends Controller
         };
     }
 
-    /** A trainer/nutritionist cannot be in two places at once (gyms may run parallel classes). */
+    /** A trainer/nutritionist cannot be in two places at once, also as a gym's coach (gyms may run parallel classes). */
     private function assertNoOverlap(array $owner, CarbonImmutable $start, CarbonImmutable $end, ?int $ignoreId = null): void
     {
-        if (! empty($owner['gym_id'])) {
+        $trainerId = $owner['trainer_id'] ?? $owner['coach_trainer_id'] ?? null;
+        $nutritionistId = $owner['nutritionist_id'] ?? null;
+        if (! $trainerId && ! $nutritionistId) {
             return;
         }
 
-        $column = ! empty($owner['trainer_id']) ? 'trainer_id' : 'nutritionist_id';
-
-        $overlap = AvailabilitySlot::where($column, $owner[$column])
+        $overlap = AvailabilitySlot::query()
+            ->when($trainerId, fn ($q) => $q->where(fn ($w) => $w->where('trainer_id', $trainerId)->orWhere('coach_trainer_id', $trainerId)))
+            ->when(! $trainerId, fn ($q) => $q->where('nutritionist_id', $nutritionistId))
             ->where('status', 'open')
             ->when($ignoreId, fn ($q) => $q->where('slot_id', '!=', $ignoreId))
             ->where('start_time', '<', $end)
@@ -221,7 +281,7 @@ class SlotController extends Controller
 
         if ($overlap) {
             throw ValidationException::withMessages([
-                'start_time' => ['This time overlaps another of your slots ('.$start->timezone(config('fitsync.timezone'))->format('D d M, H:i').').'],
+                'start_time' => [(empty($owner['gym_id']) ? 'This time overlaps another of your slots (' : 'The coach is busy at this time (').$start->timezone(config('fitsync.timezone'))->format('D d M, H:i').').'],
             ]);
         }
     }

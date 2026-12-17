@@ -67,6 +67,10 @@ class DemoSeeder extends Seeder
         $otherAthlete = Athlete::firstOrCreate(['user_id' => $other->id]);
         $otherAthlete->fill(['gender' => 'female', 'fitness_goals' => 'weight_loss', 'location' => 'Damascus', 'date_of_birth' => '1999-09-02'])->save();
 
+        $third = $this->user('sami@example.test', 'Sami Darwish', User::ROLE_ATHLETE);
+        $thirdAthlete = Athlete::firstOrCreate(['user_id' => $third->id]);
+        $thirdAthlete->fill(['gender' => 'male', 'fitness_goals' => 'general_fitness', 'location' => 'Damascus', 'date_of_birth' => '1996-01-20'])->save();
+
         $trainerUser = $this->user('trainer@example.test', 'Khaled Haddad', User::ROLE_TRAINER, '+963 944 000 002');
         $trainer = Trainer::firstOrCreate(['user_id' => $trainerUser->id]);
         $trainer->fill([
@@ -231,11 +235,42 @@ class DemoSeeder extends Seeder
             $this->slot(['gym_id' => $gym2->gym_id], $day->setTime(10, 0), 60, 'in_person', 10);
         }
 
+        // Classes for the next two weeks: [days ahead (repeats weekly), hour, minute, minutes, class].
+        $pilatesSlots = [];
+        foreach ([
+            [1, 7, 0, 60, $gym, ['title' => 'Morning Yoga', 'class_type' => 'yoga', 'level' => 'all', 'capacity' => 12, 'price' => 12000, 'room' => 'Studio 1',
+                'description' => 'Slow stretches and breathing to start the day.', 'what_to_bring' => 'Mat, water']],
+            [1, 19, 0, 45, $gym, ['title' => 'HIIT Express', 'class_type' => 'hiit', 'level' => 'intermediate', 'capacity' => 15, 'price' => 15000, 'room' => 'Main hall',
+                'description' => 'Short, hard intervals with bodyweight and kettlebells.', 'what_to_bring' => 'Towel, water']],
+            [2, 17, 30, 50, $gym, ['title' => 'Small-group Pilates', 'class_type' => 'pilates', 'level' => 'beginner', 'capacity' => 2, 'price' => 25000, 'room' => 'Studio 2',
+                'description' => 'Core strength with hands-on corrections. Only two places.', 'what_to_bring' => 'Socks with grip']],
+            [3, 18, 0, 45, $gym2, ['title' => 'Spinning', 'class_type' => 'spinning', 'level' => 'all', 'capacity' => 10, 'price' => 10000, 'room' => 'Bike room',
+                'description' => 'Ride to music. You set your own resistance.', 'what_to_bring' => 'Towel, water']],
+            [4, 8, 0, 60, $gym, ['title' => 'Barbell Basics', 'class_type' => 'strength', 'level' => 'beginner', 'capacity' => 8, 'price' => 15000, 'room' => 'Weights area',
+                'description' => 'Learn the squat, bench press and deadlift safely.', 'coach_trainer_id' => $trainer->trainer_id]],
+            [5, 19, 0, 60, $gym, ['title' => 'Boxing Fundamentals', 'class_type' => 'boxing', 'level' => 'beginner', 'capacity' => 12, 'price' => 15000, 'room' => 'Main hall',
+                'description' => 'Stance, footwork and the basic punches. No sparring.', 'what_to_bring' => 'Hand wraps']],
+        ] as [$d, $h, $min, $len, $g, $class]) {
+            foreach ([0, 7] as $week) {
+                $s = $this->slot(['gym_id' => $g->gym_id] + $class, $today->addDays($d + $week)->setTime($h, $min), $len, 'in_person', $class['capacity']);
+                if ($class['class_type'] === 'pilates') {
+                    $pilatesSlots[] = $s;
+                }
+            }
+        }
+        foreach ([1, 8] as $d) {
+            $this->slot(['trainer_id' => $trainer2->trainer_id, 'title' => 'Online Stretch & Mobility', 'class_type' => 'stretching', 'level' => 'all', 'price' => 8000,
+                'description' => 'Thirty easy minutes for tight hips and shoulders.', 'what_to_bring' => 'Mat'], $today->addDays($d)->setTime(20, 0), 30, 'online', 20);
+        }
+        // A full class, so the waiting list can be tried.
+        $this->booking($otherAthlete, $pilatesSlots[0], 'confirmed', 'card');
+        $this->booking($thirdAthlete, $pilatesSlots[0], 'confirmed', 'card');
+
         // Upcoming confirmed online session (card) and a pending pay-on-arrival request.
         $online = AvailabilitySlot::where('trainer_id', $trainer->trainer_id)->where('session_mode', 'online')->orderBy('start_time')->skip(1)->first();
         $this->booking($athlete, $online, 'confirmed', 'card');
 
-        $gymSlot = AvailabilitySlot::where('gym_id', $gym->gym_id)->orderBy('start_time')->first();
+        $gymSlot = AvailabilitySlot::where('gym_id', $gym->gym_id)->whereNull('title')->orderBy('start_time')->first();
         $this->booking($otherAthlete, $gymSlot, 'pending', 'cash');
 
         $consult = AvailabilitySlot::where('nutritionist_id', $nutritionist->nutritionist_id)->orderBy('start_time')->skip(2)->first();
