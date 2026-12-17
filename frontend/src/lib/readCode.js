@@ -37,7 +37,7 @@ async function read(pixels, barcodes) {
   const { readBarcodes } = await loadReader()
   const found = await readBarcodes(pixels, { formats: barcodes ? FORMATS.all : FORMATS.qr, tryHarder: true, maxNumberOfSymbols: 6 })
   const texts = found.filter((r) => r.isValid && r.text).map((r) => r.text)
-  return texts.find((x) => /FS-SUP-/i.test(x)) || (barcodes && texts.find((x) => /^\d{8,14}$/.test(x))) || texts[0] || null
+  return texts.find((x) => /FS-(SUP|TUB)-/i.test(x)) || (barcodes && texts.find((x) => /^\d{8,14}$/.test(x))) || texts[0] || null
 }
 
 /** From a photo file. */

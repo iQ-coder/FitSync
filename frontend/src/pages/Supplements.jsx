@@ -3,11 +3,12 @@ import api, { errorMessage } from '../services/api'
 import { useApi } from '../lib/hooks'
 import { usePrefs } from '../lib/prefs'
 import PackageChecks from '../components/PackageChecks'
+import PackageOwner from '../components/PackageOwner'
 import QrScanner from '../components/QrScanner'
 import { Alert, Card, Empty, ErrorBox, Loader, Page, StatusBadge } from '../components/ui'
 
-const RESULT_TONE = { identified: 'info', unavailable: 'warning', authentic: 'success', expired: 'error', unverified_distributor: 'warning', unknown: 'error' }
-const RESULT_ICON = { identified: '⌕', unavailable: '⚠', authentic: '✓', expired: '⚠', unverified_distributor: '⚠', unknown: '✕' }
+const RESULT_TONE = { identified: 'info', unavailable: 'warning', authentic: 'success', registered: 'info', already_claimed: 'error', expired: 'error', unverified_distributor: 'warning', unknown: 'error' }
+const RESULT_ICON = { identified: '⌕', unavailable: '⚠', authentic: '✓', registered: 'ℹ', already_claimed: '✕', expired: '⚠', unverified_distributor: '⚠', unknown: '✕' }
 
 /** Tries each address in turn; shows nothing when none of them works. */
 function ProductPicture({ urls, name }) {
@@ -44,7 +45,7 @@ export default function Supplements() {
     <Page eyebrow={t('SAFETY FIRST')} title={t('Supplement Check')} subtitle={t('Take a photo of the barcode, or scan the FitSync QR code, to check a supplement before you use it.')}>
       <div className="grid grid-2">
         <Card title={t('Scan a product')}>
-          <QrScanner onScan={verify} busy={busy} barcodes placeholder={t('Barcode number or FS-SUP code')} />
+          <QrScanner onScan={verify} busy={busy} barcodes placeholder={t('Barcode number or FitSync code')} />
           <p className="muted small m0">{t('Photos are read on your device and are not uploaded. Only the barcode number is looked up.')}</p>
           <ErrorBox message={error} />
         </Card>
@@ -85,6 +86,7 @@ export default function Supplements() {
                   <PackageChecks key={result.scan_id} scanId={result.scan_id} onSaved={history.reload} />
                 </>
               )}
+              {result.result === 'authentic' && result.package && <PackageOwner key={result.scan_id} initial={result.package} />}
               {s && (
                 <table className="table">
                   <tbody>

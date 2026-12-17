@@ -20,6 +20,7 @@ use App\Models\ProgressMeasurement;
 use App\Models\Reminder;
 use App\Models\Review;
 use App\Models\Supplement;
+use App\Models\SupplementPackage;
 use App\Models\Trainer;
 use App\Models\TrainingPlan;
 use App\Models\User;
@@ -284,7 +285,13 @@ class DemoSeeder extends Seeder
         Supplement::create(['distributor_id' => $unknown->distributor_id, 'registered_by_user_id' => $admin->id, 'name' => 'Mass Gainer 5kg',
             'brand' => 'BigMuscle', 'category' => 'gainer', 'batch_number' => null, 'qr_code' => 'FS-SUP-DEMOGAINERUNVERI', 'expiry_date' => $today->addYear()->toDateString()]);
 
-        $athlete->supplementScans()->create(['supplement_id' => $whey->supplement_id, 'scanned_code' => $whey->qr_code, 'scan_date' => now()->subDays(3), 'verification_result' => 'authentic']);
+        $athlete->supplementScans()->create(['supplement_id' => $whey->supplement_id, 'scanned_code' => $whey->qr_code, 'scan_date' => now()->subDays(3), 'verification_result' => 'registered']);
+        // Package codes: the first is free, the second already belongs to another buyer, the rest are unused.
+        $whey->packages()->create(['code' => 'FS-TUB-DEMOWHEYUNUSED00']);
+        $whey->packages()->create(['code' => 'FS-TUB-DEMOWHEYCLAIMED0', 'claimed_by_athlete_id' => $otherAthlete->athlete_id, 'claimed_at' => now()->subDays(5)]);
+        foreach (range(1, 4) as $i) {
+            $whey->packages()->create(['code' => SupplementPackage::newCode()]);
+        }
         $athlete->supplementScans()->create(['supplement_id' => null, 'scanned_code' => 'FS-SUP-FAKE000000000000', 'scan_date' => now()->subDays(8), 'verification_result' => 'unknown']);
 
         // ----------------------------------------------------- nutrition plan

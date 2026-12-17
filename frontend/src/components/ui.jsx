@@ -125,6 +125,8 @@ const STATUS_TONES = {
   maintenance: 'yellow',
   out_of_order: 'red',
   authentic: 'green',
+  registered: 'blue',
+  already_claimed: 'red',
   unverified_distributor: 'yellow',
   identified: 'blue',
   installed: 'green',

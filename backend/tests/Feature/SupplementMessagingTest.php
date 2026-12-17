@@ -24,7 +24,7 @@ class SupplementMessagingTest extends TestCase
 
         Sanctum::actingAs($this->makeAthleteUser());
 
-        $this->postJson('/api/supplements/verify', ['code' => 'FS-SUP-AAAAAAAAAAAAAAAA'])->assertOk()->assertJsonPath('result', 'authentic');
+        $this->postJson('/api/supplements/verify', ['code' => 'FS-SUP-AAAAAAAAAAAAAAAA'])->assertOk()->assertJsonPath('result', 'registered');
         $this->postJson('/api/supplements/verify', ['code' => 'FS-SUP-BBBBBBBBBBBBBBBB'])->assertOk()->assertJsonPath('result', 'expired');
         $this->postJson('/api/supplements/verify', ['code' => 'FS-SUP-CCCCCCCCCCCCCCCC'])->assertOk()->assertJsonPath('result', 'unverified_distributor');
         $this->postJson('/api/supplements/verify', ['code' => 'FS-SUP-ZZZZZZZZZZZZZZZZ'])->assertOk()->assertJsonPath('result', 'unknown');

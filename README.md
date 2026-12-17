@@ -32,12 +32,16 @@ FitSync is a fitness platform built as a junior project at Al-Sham Private Unive
 - **Plans and progress**
   - Training programs built from a library of 106 exercises.
   - **Workout logger:** log each set (weight, reps, time or distance) next to last time's values, with a rest timer, warm-up/drop/failure sets, supersets, saved routines, personal records, a progress chart for each exercise and a body map of the muscles trained, live during the workout and for today, the last workout, 7 or 30 days. Every built-in exercise has steps, a moving picture (two have no drawing yet) and a video link. Weight hints say when to go up or stay, based on the reps planned in a routine or plan, and a weekly goal (1 to 7 training days) keeps a streak of weeks that reached it. The rest timer runs on every page and ends with a sound, a vibration and the next set to do, and a plate calculator shows what to load on the bar. A workout in progress survives a refresh.
-  - Diet plans, a food diary with macros, and hydration tracking.
+  - Diet plans, a food diary with macros, and hydration tracking saved to the account.
+  - Scan the barcode of packaged food to add it to a meal (values from Open Food Facts), or type the label's values once and reuse them.
+  - **Weekly summary:** workouts, records, meals, water and weight next to the week before.
+  - Trainers see their trainees' workouts and records, and can comment on them.
 - **Gyms**
   - Memberships, and a rotating QR check-in code (HMAC-signed, changes every 30 seconds).
   - Member, trainer and equipment management, plus reports.
 - **Supplement verification**
   - Scan a product's FitSync QR code to check that it is authentic, that it has not expired and that its distributor is approved.
+  - Each package can carry its own code. The buyer registers it, and anyone who later scans a copy of that label gets a warning; the admins are told too.
   - Take a photo of the barcode on any real supplement (or use the live camera). The photo is read on the device; only the barcode number is looked up, in [Open Food Facts](https://world.openfoodfacts.org) (ODbL, pictures CC BY-SA) and the US [Dietary Supplement Label Database](https://dsld.od.nih.gov). The athlete then compares the product with the package and checks the seal, batch number and expiry date. A barcode can be copied, so this never reports a product as authentic.
 - **Communication**
   - Reminders for meals, workouts and supplements, sent every minute by the scheduler.
@@ -124,7 +128,7 @@ On a phone, use **Settings > Install the app** to put FitSync on the home screen
 
 ```bash
 cd backend
-php artisan test              # 87 feature tests, in-memory SQLite
+php artisan test              # 115 feature tests, in-memory SQLite
 ```
 
 ## Demo data
@@ -152,7 +156,9 @@ Every demo account uses the password **`DemoPassword!123`**.
 
 | Code | Result |
 |------|--------|
-| `FS-SUP-DEMOWHEYAUTHENTI` | Authentic |
+| `FS-TUB-DEMOWHEYUNUSED00` | Genuine package that nobody has registered yet |
+| `FS-TUB-DEMOWHEYCLAIMED0` | Copied-label warning (the package belongs to `other@example.test`) |
+| `FS-SUP-DEMOWHEYAUTHENTI` | Registered product (same code on every package) |
 | `FS-SUP-DEMOOMEGAEXPIRED` | Expired |
 | `FS-SUP-DEMOGAINERUNVERI` | Distributor not approved |
 | Any other code | Unknown product (possible counterfeit) |

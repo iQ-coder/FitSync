@@ -5,11 +5,14 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Distributor;
 use App\Models\Supplement;
+use App\Models\SupplementPackage;
 use App\Models\SupplementScan;
+use App\Services\Notifier;
 use App\Services\ProductLookup;
 use App\Support\Barcode;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -21,15 +24,20 @@ use Illuminate\Validation\ValidationException;
 class SupplementController extends Controller
 {
     /**
-     * Athlete scans a QR code. Result: authentic | expired |
-     * unverified_distributor | unknown. Every scan is saved in the history.
+     * Athlete scans a QR code. Every scan is saved in the history. Result:
+     *   authentic   - the package's own code, not registered to somebody else
+     *   already_claimed - the package's own code, but another buyer has it: maybe a copied label
+     *   registered  - a product code, the same on every package, so it cannot show a copy
+     *   expired | unverified_distributor | unknown
      */
     public function verify(Request $request, ProductLookup $lookup): JsonResponse
     {
         $data = $request->validate(['code' => ['required', 'string', 'max:255']]);
 
         $code = self::extractCode($data['code']);
-        $supplement = $code ? Supplement::with('distributor')->where('qr_code', $code)->first() : null;
+        $athlete = $request->user()->athlete;
+        $package = $code ? SupplementPackage::with('supplement.distributor')->where('code', $code)->first() : null;
+        $supplement = $package?->supplement ?? ($code ? Supplement::with('distributor')->where('qr_code', $code)->first() : null);
         if (! $supplement && Barcode::looksLike($data['code'])) {
             return $this->verifyBarcode($request, $lookup, $data['code']);
         }
@@ -38,20 +46,33 @@ class SupplementController extends Controller
         $result = match (true) {
             ! $supplement => 'unknown',
             $supplement->distributor?->approval_status !== 'approved' => 'unverified_distributor',
+            $package && $package->isClaimed() && ! $package->isClaimedBy($athlete) => 'already_claimed',
             $supplement->expiry_date->format('Y-m-d') < $today => 'expired',
-            default => 'authentic',
+            $package !== null => 'authentic',
+            default => 'registered',
         };
 
+        if ($result === 'already_claimed') {
+            $package->increment('warnings');
+            if ($package->warnings === 1) {
+                Notifier::admins('Possible copied label', "Package {$package->code} ({$supplement->name}) was scanned by somebody else after its buyer registered it.", 'system', '/admin/supplements');
+            }
+        }
+
         $scan = SupplementScan::create([
-            'athlete_id' => $request->user()->athlete->athlete_id,
+            'athlete_id' => $athlete->athlete_id,
             'supplement_id' => $supplement?->supplement_id,
-            'scanned_code' => mb_substr($data['code'], 0, 255),
+            'scanned_code' => $package->code ?? mb_substr($data['code'], 0, 255),
             'scan_date' => now(),
             'verification_result' => $result,
         ]);
 
         $messages = [
-            'authentic' => 'Authentic product from a verified distributor.',
+            'authentic' => $package?->isClaimed()
+                ? 'This package is registered to you.'
+                : 'This package has its own genuine code.',
+            'already_claimed' => 'Warning: somebody else already registered this package as theirs. If you just bought it, its label may be a copy. Do not use it.',
+            'registered' => 'A verified distributor registered this product. This code is the same on every package, so it cannot show whether this one is a copy.',
             'expired' => 'Warning: this product is past its expiry date. Do not use it.',
             'unverified_distributor' => 'Warning: the distributor of this product is not verified by FitSync.',
             'unknown' => 'This code is not registered on FitSync, so the product cannot be verified. Ask your pharmacist before using it.',
@@ -61,9 +82,39 @@ class SupplementController extends Controller
             'result' => $result,
             'message' => $messages[$result],
             'supplement' => $supplement?->toApiArray(),
+            'package' => $package?->toScanArray($athlete),
             'scan_id' => $scan->scan_id,
             'scanned_at' => $scan->scan_date->toIso8601String(),
         ]);
+    }
+
+    /** The buyer registers the package. Only the first one can. */
+    public function claim(Request $request, string $code): JsonResponse
+    {
+        $athlete = $request->user()->athlete;
+        $package = SupplementPackage::with('supplement.distributor')->where('code', strtoupper($code))->firstOrFail();
+
+        // In one step, so two people tapping together cannot both get it.
+        SupplementPackage::where('package_id', $package->package_id)->whereNull('claimed_at')
+            ->update(['claimed_by_athlete_id' => $athlete->athlete_id, 'claimed_at' => now()]);
+        $package->refresh();
+        if (! $package->isClaimedBy($athlete)) {
+            return response()->json(['message' => 'Somebody else already registered this package.'], 409);
+        }
+
+        return response()->json(['message' => 'This package is registered to you.', 'package' => $package->toScanArray($athlete)]);
+    }
+
+    public function unclaim(Request $request, string $code): JsonResponse
+    {
+        $athlete = $request->user()->athlete;
+        $package = SupplementPackage::where('code', strtoupper($code))->where('claimed_by_athlete_id', $athlete->athlete_id)->firstOrFail();
+        if (! $package->toScanArray($athlete)['can_undo']) {
+            return response()->json(['message' => 'This can only be undone in the first 24 hours.'], 422);
+        }
+        $package->update(['claimed_by_athlete_id' => null, 'claimed_at' => null]);
+
+        return response()->json(['message' => 'The package is no longer registered to you.', 'package' => $package->toScanArray($athlete)]);
     }
 
     /**
@@ -168,7 +219,7 @@ class SupplementController extends Controller
     {
         $raw = trim($raw);
 
-        if (preg_match('/(FS-SUP-[A-Z0-9]{16})/i', $raw, $m)) {
+        if (preg_match('/(FS-(?:SUP|TUB)-[A-Z0-9]{16})/i', $raw, $m)) {
             return strtoupper($m[1]);
         }
 
@@ -234,12 +285,17 @@ class SupplementController extends Controller
 
         $items = Supplement::with('distributor')
             ->when(isset($data['distributor_id']), fn ($q) => $q->where('distributor_id', $data['distributor_id']))
-            ->withCount('scans')
+            ->withCount(['scans', 'packages',
+                'packages as claimed_count' => fn ($q) => $q->whereNotNull('claimed_at'),
+                'packages as copied_count' => fn ($q) => $q->where('warnings', '>', 0)])
             ->latest('supplement_id')
             ->get();
 
         return response()->json(['data' => $items->map(fn (Supplement $s) => $s->toApiArray(withCode: true) + [
             'scans_count' => $s->scans_count,
+            'packages_count' => $s->packages_count,
+            'claimed_count' => $s->claimed_count,
+            'copied_count' => $s->copied_count,
         ])->values()]);
     }
 
@@ -265,6 +321,33 @@ class SupplementController extends Controller
             'message' => 'Product registered. Print its QR code on the package.',
             'data' => $supplement->load('distributor')->toApiArray(withCode: true),
         ], 201);
+    }
+
+    /** The codes of one product's packages, newest first. */
+    public function packages(string $id): JsonResponse
+    {
+        $supplement = Supplement::findOrFail($id);
+
+        return response()->json(['data' => $supplement->packages()->latest('package_id')->limit(1000)->get()->map(fn (SupplementPackage $p) => [
+            'package_id' => $p->package_id,
+            'code' => $p->code,
+            'claimed_at' => $p->claimed_at?->toIso8601String(),
+            'warnings' => $p->warnings,
+        ])]);
+    }
+
+    /** Makes codes for a batch of packages: one label each. */
+    public function storePackages(Request $request, string $id): JsonResponse
+    {
+        $supplement = Supplement::findOrFail($id);
+        $count = $request->validate(['count' => ['required', 'integer', 'between:1,200']])['count'];
+
+        $codes = DB::transaction(fn () => array_map(
+            fn () => $supplement->packages()->create(['code' => SupplementPackage::newCode()])->code,
+            range(1, $count)
+        ));
+
+        return response()->json(['message' => 'Package codes created.', 'codes' => $codes], 201);
     }
 
     public function updateSupplement(Request $request, string $id): JsonResponse

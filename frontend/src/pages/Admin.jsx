@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
+import PackageCodes from '../components/PackageCodes'
 import api, { downloadFile, errorMessage } from '../services/api'
 import { useAuth } from '../lib/auth'
 import { useApi } from '../lib/hooks'
@@ -278,6 +279,7 @@ export function SupplementRegistry() {
   const [dist, setDist] = useState({ name: '', contact_info: '', approval_status: 'approved' })
   const [supp, setSupp] = useState({ distributor_id: '', name: '', brand: '', category: '', batch_number: '', barcode: '', expiry_date: shiftISO(todayISO(), 365) })
   const [qr, setQr] = useState(null)
+  const [packs, setPacks] = useState(null) // the product whose package codes are open
   const [busy, setBusy] = useState(false)
 
   const run = async (fn, msg, after) => {
@@ -297,7 +299,7 @@ export function SupplementRegistry() {
   const supps = supplements.data?.data || []
 
   return (
-    <Page eyebrow={t('PRODUCT SAFETY')} title={t('Supplement registry')} subtitle={t('Register distributors and products. Each product gets a unique QR code to print on the package.')}>
+    <Page eyebrow={t('PRODUCT SAFETY')} title={t('Supplement registry')} subtitle={t('Register distributors and products. Give every package its own code, so copied labels can be caught.')}>
       <Tabs
         tabs={[
           { key: 'supplements', label: t('Products'), count: supps.length },
@@ -377,7 +379,7 @@ export function SupplementRegistry() {
                   () => api.post('/admin/supplements', { ...supp, distributor_id: Number(supp.distributor_id), brand: supp.brand || null, category: supp.category || null, batch_number: supp.batch_number || null, barcode: supp.barcode || null }),
                   'Product registered.',
                   (res) => {
-                    setQr(res.data.data)
+                    setPacks(res.data.data)
                     setSupp({ ...supp, name: '', batch_number: '' })
                     supplements.reload()
                   }
@@ -414,7 +416,8 @@ export function SupplementRegistry() {
                       <th>{t('Distributor')}</th>
                       <th>{t('Expiry')}</th>
                       <th>{t('Scans')}</th>
-                      <th>{t('QR code')}</th>
+                      <th>{t('Package codes')}</th>
+                      <th>{t('Product code')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -430,6 +433,12 @@ export function SupplementRegistry() {
                         </td>
                         <td>{s.scans_count}</td>
                         <td>
+                          <button type="button" className="chip-btn" onClick={() => setPacks(s)}>
+                            {s.packages_count ? t('{sold} of {n} sold', { sold: s.claimed_count, n: s.packages_count }) : `+ ${t('Create codes')}`}
+                          </button>
+                          {s.copied_count > 0 && <Badge tone="red">{t('Maybe copied: {n}', { n: s.copied_count })}</Badge>}
+                        </td>
+                        <td>
                           <button type="button" className="chip-btn mono" onClick={() => setQr(s)}>⌗ {s.qr_code}</button>
                         </td>
                       </tr>
@@ -441,6 +450,8 @@ export function SupplementRegistry() {
           </Card>
         </>
       )}
+
+      {packs && <PackageCodes product={packs} onClose={() => setPacks(null)} onChange={supplements.reload} />}
 
       <Modal open={Boolean(qr)} title={qr?.name || ''} onClose={() => setQr(null)} footer={<Button onClick={() => window.print()}>🖨 {t('Print label')}</Button>}>
         {qr && (
