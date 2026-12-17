@@ -1687,6 +1687,7 @@ const ar = {
   'You left the waiting list.': 'غادرت قائمة الانتظار.',
   'You are already on this waiting list.': 'أنت بالفعل في قائمة الانتظار هذه.',
   'There is a free seat. You can book it now.': 'يوجد مقعد متاح. يمكنك حجزه الآن.',
+  'Add to calendar': 'أضف إلى التقويم',
 }
 
 export default ar

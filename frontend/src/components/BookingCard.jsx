@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import api, { errorMessage } from '../services/api'
+import api, { API_BASE, errorMessage } from '../services/api'
 import { useAuth } from '../lib/auth'
 import { useNotify } from '../lib/notify'
 import { usePrefs } from '../lib/prefs'
@@ -134,6 +134,11 @@ export default function BookingCard({ booking, onChange, compact }) {
             <Button size="sm" onClick={() => setReviewOpen(true)}>
               {t('Rate session')}
             </Button>
+          )}
+          {b.calendar_url && (
+            <a className="btn btn-subtle btn-sm" href={new URL(API_BASE, window.location.href).origin + b.calendar_url} target="_blank" rel="noreferrer">
+              {t('Add to calendar')}
+            </a>
           )}
           {otherUserId && (
             <Button size="sm" variant="subtle" onClick={() => navigate(`/messages?user=${otherUserId}`)}>

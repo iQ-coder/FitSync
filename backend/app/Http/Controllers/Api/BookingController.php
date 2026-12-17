@@ -7,9 +7,11 @@ use App\Models\AvailabilitySlot;
 use App\Models\Booking;
 use App\Models\User;
 use App\Services\BookingService;
+use App\Services\CalendarFile;
 use App\Services\Notifier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -59,6 +61,18 @@ class BookingController extends Controller
         abort_unless($booking->isParticipant($request->user()), 404);
 
         return response()->json(['data' => $booking->toApiArray()]);
+    }
+
+    /** Opened by the phone's calendar; the signature in the link is the permission. */
+    public function calendar(string $id): Response
+    {
+        $booking = Booking::with(self::RELATIONS)->where('status', 'confirmed')->findOrFail($id);
+
+        return response(CalendarFile::forBooking($booking), 200, [
+            'Content-Type' => 'text/calendar; charset=utf-8',
+            'Content-Disposition' => 'inline; filename="fitsync.ics"',
+            'Cache-Control' => 'private, no-store',
+        ]);
     }
 
     public function store(Request $request): JsonResponse
