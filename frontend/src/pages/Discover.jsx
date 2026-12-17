@@ -142,7 +142,7 @@ function SlotList({ slots, onPick }) {
           </p>
           <div className="slot-grid">
             {list.map((s) => (
-              <button type="button" key={s.slot_id} className="slot" onClick={() => onPick(s)} disabled={s.seats_left <= 0}>
+              <button type="button" key={s.slot_id} className="slot" onClick={() => onPick(s)}>
                 <strong>
                   {time(s.start_time)} – {time(s.end_time)}
                 </strong>
@@ -151,6 +151,7 @@ function SlotList({ slots, onPick }) {
                 <span>
                   {money(s.price)} · {s.seats_left > 0 ? t('{n} left', { n: s.seats_left }) : t('Full')}
                 </span>
+                {s.seats_left <= 0 && <span>{t('Waiting list')} ›</span>}
               </button>
             ))}
           </div>

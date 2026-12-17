@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\DB;
  */
 class BookingService
 {
-    public function __construct(private PaymentGateway $gateway)
+    public function __construct(private PaymentGateway $gateway, private WaitingList $waiting)
     {
     }
 
@@ -33,6 +33,8 @@ class BookingService
      */
     public function book(Athlete $athlete, int $slotId, string $method, array $card = []): array
     {
+        $this->waiting->expireOffers($slotId);
+
         return DB::transaction(function () use ($athlete, $slotId, $method, $card) {
             /** @var AvailabilitySlot|null $slot */
             $slot = AvailabilitySlot::whereKey($slotId)->lockForUpdate()->first();
@@ -61,7 +63,11 @@ class BookingService
                 return ['status' => 'clash', 'message' => 'You already have a session at that time.', 'clash' => $clash];
             }
 
-            if ($slot->booked_count >= $slot->capacity) {
+            // A seat held for this athlete from the waiting list is already counted.
+            $entry = $this->waiting->entry($slot->slot_id, $athlete->athlete_id);
+            $held = $entry?->status === 'offered';
+
+            if (! $held && $slot->booked_count >= $slot->capacity) {
                 return [
                     'status' => 'full',
                     'message' => 'This session is full. Here are other available sessions.',
@@ -105,7 +111,10 @@ class BookingService
                 'status' => $confirmed ? 'confirmed' : 'pending',
             ]);
 
-            $slot->increment('booked_count');
+            if (! $held) {
+                $slot->increment('booked_count');
+            }
+            $entry?->update(['status' => 'booked']);
 
             $payment = Payment::create([
                 'athlete_id' => $athlete->athlete_id,
@@ -310,9 +319,8 @@ class BookingService
             return;
         }
 
-        AvailabilitySlot::whereKey($booking->slot_id)
-            ->where('booked_count', '>', 0)
-            ->decrement('booked_count');
+        // The seat goes to the first athlete on the waiting list, if there is one.
+        $this->waiting->release(AvailabilitySlot::whereKey($booking->slot_id)->lockForUpdate()->firstOrFail());
     }
 
     private function settlePaymentOnCancel(Booking $booking): void

@@ -3,17 +3,19 @@
 namespace App\Console\Commands;
 
 use App\Services\ReminderDispatcher;
+use App\Services\WaitingList;
 use Illuminate\Console\Command;
 
 class SendReminders extends Command
 {
     protected $signature = 'reminders:send';
 
-    protected $description = 'Send the workout, meal and supplement reminders that are due';
+    protected $description = 'Send the reminders that are due and pass on free seats nobody took';
 
-    public function handle(ReminderDispatcher $dispatcher): int
+    public function handle(ReminderDispatcher $dispatcher, WaitingList $waiting): int
     {
         $count = $dispatcher->dispatch();
+        $waiting->expireOffers();
         $this->info("Sent {$count} reminder(s).");
 
         return self::SUCCESS;

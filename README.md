@@ -26,7 +26,7 @@ FitSync is a fitness platform built as a junior project at Al-Sham Private Unive
   - Time slots and booking with an online card or cash payment.
   - **Classes:** gyms and trainers publish group classes (name, type, level, coach, room, what to bring), and athletes see them on a weekly timetable.
   - Two sessions at the same time cannot be booked.
-  - When a slot is full, FitSync suggests other slots.
+  - When a slot is full, FitSync suggests other slots, and athletes can join a waiting list. A free seat is held for the first in line for up to 2 hours, then goes to the next.
   - Online sessions take place in Jitsi video rooms, with chat as a fallback.
 - **Payments**
   - A simulated card gateway (test cards below).

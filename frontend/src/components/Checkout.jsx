@@ -3,7 +3,8 @@ import api, { errorMessage } from '../services/api'
 import { useNotify } from '../lib/notify'
 import { usePrefs } from '../lib/prefs'
 import { navigate } from '../lib/router'
-import { Alert, Button, Field, Input, Modal } from './ui'
+import { Alert, Button, Field, Input, Loader, Modal } from './ui'
+import { useApi } from '../lib/hooks'
 
 const emptyCard = { name: '', number: '', expiry: '', cvc: '' }
 
@@ -89,7 +90,7 @@ export function PaymentFields({ method, setMethod, card, setCard, cashLabel }) {
 }
 
 /** Booking checkout for an availability slot (use case "Book Training & Payment"). */
-export function BookSlotModal({ slot, providerName, onClose, onBooked }) {
+export function BookSlotModal({ slot, providerName, onClose, onBooked, onQueue }) {
   const { t, dateTime, time, money } = usePrefs()
   const { toast } = useNotify()
   const [method, setMethod] = useState('card')
@@ -100,7 +101,26 @@ export function BookSlotModal({ slot, providerName, onClose, onBooked }) {
   const [clash, setClash] = useState(null)
   const [current, setCurrent] = useState(slot)
 
-  if (!slot) return null
+  const [full, setFull] = useState(slot.seats_left <= 0)
+  const queue = useApi(full ? '/waiting-list' : null)
+  const entry = queue.data?.data.find((e) => e.slot.slot_id === current.slot_id)
+  const held = entry?.status === 'offered'
+  const waitOnly = full && !held
+
+  const changeQueue = async (method) => {
+    setBusy(true)
+    setError(null)
+    try {
+      const res = await api.request({ method, url: `/slots/${current.slot_id}/waiting-list` })
+      toast(t(res.data.message))
+      onQueue?.()
+      onClose()
+    } catch (e) {
+      setError(errorMessage(e))
+    } finally {
+      setBusy(false)
+    }
+  }
 
   const submit = async () => {
     setBusy(true)
@@ -119,6 +139,8 @@ export function BookSlotModal({ slot, providerName, onClose, onBooked }) {
     } catch (e) {
       if (e.response?.status === 409 && e.response.data.alternatives) {
         setAlternatives(e.response.data.alternatives)
+        setFull(true)
+        queue.reload()
       }
       setClash(e.response?.data?.clash || null)
       setError(errorMessage(e))
@@ -133,7 +155,11 @@ export function BookSlotModal({ slot, providerName, onClose, onBooked }) {
       title={t(slot.title ? 'Book class' : 'Book session')}
       onClose={onClose}
       footer={
-        <Button onClick={submit} busy={busy}>
+        waitOnly ? (
+          <Button onClick={() => changeQueue(entry ? 'delete' : 'post')} busy={busy} disabled={!queue.data} variant={entry ? 'ghost' : undefined}>
+            {t(entry ? 'Leave the waiting list' : 'Join the waiting list')}
+          </Button>
+        ) : <Button onClick={submit} busy={busy}>
           {method === 'card' ? t('Pay {amount}', { amount: money(current.price) }) : t('Send request')}
         </Button>
       }
@@ -150,7 +176,16 @@ export function BookSlotModal({ slot, providerName, onClose, onBooked }) {
           {current.what_to_bring && <span>{t('Bring')}: {current.what_to_bring}</span>}
         </div>
         {current.trainer_id && <p className="muted small m0">{t('Booking shares your profile, email, health notes, weight, measurements and workouts with this trainer. You can stop this in Settings.')}</p>}
-        <PaymentFields method={method} setMethod={setMethod} card={card} setCard={setCard} />
+        {held && <Alert tone="success">{t('This seat is held for you until {time}.', { time: time(entry.offer_expires_at) })}</Alert>}
+        {waitOnly && !queue.data && (queue.error ? <Alert tone="error">{t(queue.error)}</Alert> : <Loader />)}
+        {waitOnly && queue.data && (
+          <Alert tone="info">
+            {entry
+              ? t('You are number {n} on the waiting list.', { n: entry.position })
+              : t('This session is full. Join the waiting list: when a seat becomes free, we hold it for you and send you a notification. You pay only when you book it.')}
+          </Alert>
+        )}
+        {!waitOnly && <PaymentFields method={method} setMethod={setMethod} card={card} setCard={setCard} />}
         {error && (
           <Alert tone="error">
             {t(error)}
@@ -172,6 +207,7 @@ export function BookSlotModal({ slot, providerName, onClose, onBooked }) {
                 className="slot-pick"
                 onClick={() => {
                   setCurrent(a)
+                  setFull(false)
                   setAlternatives(null)
                   setError(null)
                 }}

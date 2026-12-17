@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\AvailabilitySlot;
 use App\Models\Booking;
+use App\Models\WaitlistEntry;
 use App\Services\BookingService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -29,13 +30,16 @@ class ClassController extends Controller
             ->get()
             ->filter(fn (AvailabilitySlot $s) => $bookings->providerIsListed($s) && $s->providerUser()?->is_active);
 
-        $booked = $request->user()->athlete
-            ? Booking::where('athlete_id', $request->user()->athlete->athlete_id)->active()->whereIn('slot_id', $classes->pluck('slot_id'))->pluck('slot_id')
-            : collect();
+        $mine = $request->user()->athlete?->athlete_id ?? 0;
+        $booked = Booking::where('athlete_id', $mine)->active()->whereIn('slot_id', $classes->pluck('slot_id'))->pluck('slot_id');
+        $waiting = WaitlistEntry::open()->where('athlete_id', $mine)->whereIn('slot_id', $classes->pluck('slot_id'))->get()->keyBy('slot_id');
 
         return response()->json([
             'from' => $from->toDateString(),
-            'data' => $classes->map(fn (AvailabilitySlot $s) => $s->toApiArray() + ['booked' => $booked->contains($s->slot_id)])->values(),
+            'data' => $classes->map(fn (AvailabilitySlot $s) => $s->toApiArray() + [
+                'booked' => $booked->contains($s->slot_id),
+                'waiting' => $waiting->get($s->slot_id)?->toApiArray(),
+            ])->values(),
         ]);
     }
 }

@@ -9,6 +9,7 @@ use App\Models\Gym;
 use App\Models\User;
 use App\Services\BookingService;
 use App\Services\Notifier;
+use App\Services\WaitingList;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -24,7 +25,7 @@ class SlotController extends Controller
 {
     private const CLASS_FIELDS = ['title', 'class_type', 'level', 'description', 'room', 'what_to_bring', 'coach_trainer_id'];
 
-    public function __construct(private BookingService $bookings)
+    public function __construct(private BookingService $bookings, private WaitingList $waiting)
     {
     }
 
@@ -39,6 +40,7 @@ class SlotController extends Controller
 
         $slots = AvailabilitySlot::ownedBy($request->user())
             ->with(['trainer.user', 'nutritionist.user', 'gym', 'coach.user', 'bookings' => fn ($q) => $q->active()->with('athlete.user')])
+            ->withCount(['waitlist as waiting_count' => fn ($q) => $q->where('status', 'waiting'), 'waitlist as held_count' => fn ($q) => $q->where('status', 'offered')])
             ->when(isset($data['gym_id']), fn ($q) => $q->where('gym_id', $data['gym_id']))
             ->when($scope === 'upcoming', fn ($q) => $q->where('end_time', '>=', now())->orderBy('start_time'))
             ->when($scope === 'past', fn ($q) => $q->where('end_time', '<', now())->orderByDesc('start_time'))
@@ -48,6 +50,8 @@ class SlotController extends Controller
 
         return response()->json([
             'data' => $slots->map(fn (AvailabilitySlot $s) => $s->toApiArray() + [
+                'waiting_count' => $s->waiting_count,
+                'held_count' => $s->held_count,
                 'attendees' => $s->bookings->map(fn (Booking $b) => [
                     'booking_id' => $b->booking_id,
                     'name' => $b->athlete?->user?->name,
@@ -151,7 +155,11 @@ class SlotController extends Controller
                         '/bookings'
                     );
                 }
+                $this->waiting->moved($slot, $start);
             }
+
+            // More seats: the athletes in line come first.
+            $this->waiting->offerFreeSeats(AvailabilitySlot::whereKey($slot->slot_id)->lockForUpdate()->first());
         });
 
         if ($newCoach) {
@@ -170,11 +178,13 @@ class SlotController extends Controller
         $data = $request->validate(['reason' => ['sometimes', 'nullable', 'string', 'max:255']]);
         $slot = AvailabilitySlot::ownedBy($request->user())->findOrFail($id);
 
+        // Closed first, so the seats of the cancelled bookings are not offered to the waiting list.
+        $slot->update(['status' => 'cancelled']);
+        $this->waiting->close($slot);
+
         foreach ($slot->bookings()->active()->get() as $booking) {
             $this->bookings->cancel($booking, $request->user(), $data['reason'] ?? 'The session was cancelled by the provider.');
         }
-
-        $slot->update(['status' => 'cancelled']);
 
         return response()->json(['message' => 'Slot cancelled.']);
     }

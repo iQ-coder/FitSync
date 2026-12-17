@@ -1672,6 +1672,21 @@ const ar = {
   'Stretching': 'إطالة',
   'Choose one of the verified trainers of this gym.': 'اختر أحد المدرّبين الموثّقين في هذا النادي.',
   '1 class': 'حصة واحدة',
+  'Waiting list': 'قائمة الانتظار',
+  'Join the waiting list': 'انضم إلى قائمة الانتظار',
+  'Leave the waiting list': 'غادر قائمة الانتظار',
+  'Book your seat': 'احجز مقعدك',
+  'Waiting: number {n}': 'في الانتظار: رقم {n}',
+  'Waiting: {n}': 'في الانتظار: {n}',
+  'Held for the waiting list: {n}': 'محجوز مؤقتًا لقائمة الانتظار: {n}',
+  'This seat is held for you until {time}.': 'هذا المقعد محجوز لك مؤقتًا حتى {time}.',
+  'A seat is free. It is held for you until {time}.': 'توفّر مقعد، وهو محجوز لك مؤقتًا حتى {time}.',
+  'You are number {n} on the waiting list.': 'أنت رقم {n} في قائمة الانتظار.',
+  'This session is full. Join the waiting list: when a seat becomes free, we hold it for you and send you a notification. You pay only when you book it.': 'هذه الجلسة ممتلئة. انضم إلى قائمة الانتظار: عندما يتوفّر مقعد نحجزه لك مؤقتًا ونرسل لك إشعارًا. لا تدفع إلا عند تأكيد الحجز.',
+  'You are on the waiting list. We tell you when a seat is free.': 'أنت الآن في قائمة الانتظار. سنخبرك عند توفّر مقعد.',
+  'You left the waiting list.': 'غادرت قائمة الانتظار.',
+  'You are already on this waiting list.': 'أنت بالفعل في قائمة الانتظار هذه.',
+  'There is a free seat. You can book it now.': 'يوجد مقعد متاح. يمكنك حجزه الآن.',
 }
 
 export default ar
