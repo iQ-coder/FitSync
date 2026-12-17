@@ -39,6 +39,7 @@ class AttendanceController extends Controller
                         'booking_id' => $b->booking_id,
                         'name' => $b->athlete?->user?->name,
                         'attendance' => $b->attendance,
+                        'price_type' => $b->price_type,
                     ])->sortBy('name')->values(),
                 ];
             });

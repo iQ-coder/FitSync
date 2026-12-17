@@ -163,6 +163,7 @@ class DemoSeeder extends Seeder
             'capacity' => 80,
             'session_price' => 15000,
             'monthly_price' => 200000,
+            'vip_monthly_price' => 350000,
             'opening_hours' => 'Sat-Thu 06:00-23:00',
             'is_active' => true,
         ]);
@@ -208,12 +209,13 @@ class DemoSeeder extends Seeder
             'athlete_id' => $otherAthlete->athlete_id,
             'gym_id' => $gym->gym_id,
             'membership_type' => 'quarterly',
-            'price' => 600000,
+            'tier' => 'vip',
+            'price' => 1050000,
             'start_date' => $today->subDays(40)->toDateString(),
             'end_date' => $today->subDays(40)->addMonths(3)->subDay()->toDateString(),
             'status' => 'active',
         ]);
-        $this->paid($otherAthlete, ['membership_id' => $m2->membership_id], 600000, 'cash', now()->subDays(40));
+        $this->paid($otherAthlete, ['membership_id' => $m2->membership_id], 1050000, 'cash', now()->subDays(40));
 
         for ($i = 1; $i <= 12; $i++) {
             GymAttendance::create(['gym_id' => $gym->gym_id, 'athlete_id' => $athlete->athlete_id, 'membership_id' => $membership->membership_id,
@@ -240,13 +242,13 @@ class DemoSeeder extends Seeder
         foreach ([
             [1, 7, 0, 60, $gym, ['title' => 'Morning Yoga', 'class_type' => 'yoga', 'level' => 'all', 'capacity' => 12, 'price' => 12000, 'room' => 'Studio 1',
                 'description' => 'Slow stretches and breathing to start the day.', 'what_to_bring' => 'Mat, water']],
-            [1, 19, 0, 45, $gym, ['title' => 'HIIT Express', 'class_type' => 'hiit', 'level' => 'intermediate', 'capacity' => 15, 'price' => 15000, 'room' => 'Main hall',
+            [1, 19, 0, 45, $gym, ['title' => 'HIIT Express', 'class_type' => 'hiit', 'level' => 'intermediate', 'capacity' => 15, 'price' => 15000, 'member_price' => 8000, 'room' => 'Main hall',
                 'description' => 'Short, hard intervals with bodyweight and kettlebells.', 'what_to_bring' => 'Towel, water']],
-            [2, 17, 30, 50, $gym, ['title' => 'Small-group Pilates', 'class_type' => 'pilates', 'level' => 'beginner', 'capacity' => 2, 'price' => 25000, 'room' => 'Studio 2',
+            [2, 17, 30, 50, $gym, ['title' => 'Small-group Pilates', 'class_type' => 'pilates', 'level' => 'beginner', 'capacity' => 2, 'price' => 25000, 'member_price' => 15000, 'room' => 'Studio 2',
                 'description' => 'Core strength with hands-on corrections. Only two places.', 'what_to_bring' => 'Socks with grip']],
             [3, 18, 0, 45, $gym2, ['title' => 'Spinning', 'class_type' => 'spinning', 'level' => 'all', 'capacity' => 10, 'price' => 10000, 'room' => 'Bike room',
                 'description' => 'Ride to music. You set your own resistance.', 'what_to_bring' => 'Towel, water']],
-            [4, 8, 0, 60, $gym, ['title' => 'Barbell Basics', 'class_type' => 'strength', 'level' => 'beginner', 'capacity' => 8, 'price' => 15000, 'room' => 'Weights area',
+            [4, 8, 0, 60, $gym, ['title' => 'Barbell Basics', 'class_type' => 'strength', 'level' => 'beginner', 'capacity' => 8, 'price' => 15000, 'member_price' => 0, 'room' => 'Weights area',
                 'description' => 'Learn the squat, bench press and deadlift safely.', 'coach_trainer_id' => $trainer->trainer_id]],
             [5, 19, 0, 60, $gym, ['title' => 'Boxing Fundamentals', 'class_type' => 'boxing', 'level' => 'beginner', 'capacity' => 12, 'price' => 15000, 'room' => 'Main hall',
                 'description' => 'Stance, footwork and the basic punches. No sparring.', 'what_to_bring' => 'Hand wraps']],
@@ -271,7 +273,7 @@ class DemoSeeder extends Seeder
         $this->booking($athlete, $online, 'confirmed', 'card');
 
         $gymSlot = AvailabilitySlot::where('gym_id', $gym->gym_id)->whereNull('title')->orderBy('start_time')->first();
-        $this->booking($otherAthlete, $gymSlot, 'pending', 'cash');
+        $this->booking($thirdAthlete, $gymSlot, 'pending', 'cash');
 
         $consult = AvailabilitySlot::where('nutritionist_id', $nutritionist->nutritionist_id)->orderBy('start_time')->skip(2)->first();
         $this->booking($athlete, $consult, 'confirmed', 'card');
@@ -435,7 +437,7 @@ class DemoSeeder extends Seeder
 
     private function booking(Athlete $athlete, AvailabilitySlot $slot, string $status, string $method, ?string $attendance = null): Booking
     {
-        $price = $slot->effectivePrice();
+        ['price' => $price, 'type' => $priceType] = $slot->priceFor($athlete->load('memberships'));
 
         $booking = Booking::create([
             'athlete_id' => $athlete->athlete_id,
@@ -448,6 +450,7 @@ class DemoSeeder extends Seeder
             'scheduled_at' => $slot->start_time,
             'ends_at' => $slot->end_time,
             'price' => $price,
+            'price_type' => $priceType,
             'status' => $status,
             'attendance' => $attendance ?? ($status === 'completed' ? 'attended' : null),
         ]);
@@ -467,7 +470,7 @@ class DemoSeeder extends Seeder
             'payment_date' => $isPaid ? $slot->start_time->copy()->subDay() : null,
         ]);
 
-        if ($isPaid) {
+        if ($isPaid && $price > 0) {
             $this->invoice($payment);
         }
 

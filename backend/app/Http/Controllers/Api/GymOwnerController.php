@@ -15,12 +15,14 @@ use App\Models\User;
 use App\Services\AttendanceBook;
 use App\Services\BookingService;
 use App\Services\CheckInCode;
+use App\Services\MembershipUpgrade;
 use App\Services\Notifier;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Gym owner dashboard (FR 21-25): gyms, trainers, memberships, equipment
@@ -51,6 +53,7 @@ class GymOwnerController extends Controller
     public function storeGym(Request $request): JsonResponse
     {
         $data = $request->validate($this->gymRules());
+        $this->checkVipPrice($data);
 
         $gym = Gym::create($data + [
             'gym_owner_id' => $request->user()->gymOwner->gym_owner_id,
@@ -66,9 +69,18 @@ class GymOwnerController extends Controller
         $rules = array_map(fn ($r) => array_merge(['sometimes'], array_diff($r, ['required'])), $this->gymRules());
         $rules['is_active'] = ['sometimes', 'boolean'];
 
-        $gym->update($request->validate($rules));
+        $data = $request->validate($rules);
+        $this->checkVipPrice($data + $gym->only(['monthly_price', 'vip_monthly_price']));
+        $gym->update($data);
 
         return response()->json(['message' => 'Gym updated.', 'data' => $gym->fresh()->toDirectoryArray()]);
+    }
+
+    private function checkVipPrice(array $data): void
+    {
+        if (isset($data['vip_monthly_price']) && (float) $data['vip_monthly_price'] < (float) $data['monthly_price']) {
+            throw ValidationException::withMessages(['vip_monthly_price' => ['VIP cannot cost less than the normal membership.']]);
+        }
     }
 
     private function gymRules(): array
@@ -83,6 +95,7 @@ class GymOwnerController extends Controller
             'capacity' => ['required', 'integer', 'min:1', 'max:10000'],
             'session_price' => ['required', 'numeric', 'min:0'],
             'monthly_price' => ['required', 'numeric', 'min:0'],
+            'vip_monthly_price' => ['nullable', 'numeric', 'min:0'],
             'opening_hours' => ['nullable', 'string', 'max:100'],
         ];
     }
@@ -182,6 +195,7 @@ class GymOwnerController extends Controller
         $data = $request->validate([
             'email' => ['required', 'email'],
             'membership_type' => ['required', Rule::in(array_keys(config('fitsync.membership_months')))],
+            'tier' => ['sometimes', Rule::in(['standard', 'vip'])],
             'start_date' => ['sometimes', 'date_format:Y-m-d'],
         ]);
 
@@ -192,7 +206,7 @@ class GymOwnerController extends Controller
         }
 
         $membership = DB::transaction(function () use ($gym, $athlete, $data, $request, $bookings) {
-            $membership = MembershipController::createMembership($gym, $athlete, $data['membership_type'], $data['start_date'] ?? null);
+            $membership = MembershipController::createMembership($gym, $athlete, $data['membership_type'], $data['start_date'] ?? null, tier: $data['tier'] ?? 'standard');
 
             $payment = Payment::create([
                 'athlete_id' => $athlete->athlete_id,
@@ -223,7 +237,7 @@ class GymOwnerController extends Controller
         ]);
 
         $membership = DB::transaction(function () use ($gym, $old, $data, $request, $bookings) {
-            $membership = MembershipController::createMembership($gym, $old->athlete, $data['membership_type'] ?? $old->membership_type);
+            $membership = MembershipController::createMembership($gym, $old->athlete, $data['membership_type'] ?? $old->membership_type, tier: $old->tier);
 
             $payment = Payment::create([
                 'athlete_id' => $old->athlete_id,
@@ -241,6 +255,16 @@ class GymOwnerController extends Controller
         Notifier::send($old->athlete->user_id, 'Membership renewed', "Your membership at {$gym->name} was renewed until {$membership->end_date->format('Y-m-d')}.", 'payment', '/memberships');
 
         return response()->json(['message' => 'Membership renewed.', 'data' => $membership->load('athlete.user', 'gym')->toApiArray()], 201);
+    }
+
+    /** Standard -> VIP, the difference paid in cash at the desk. */
+    public function upgradeMembership(Request $request, string $gymId, string $membershipId, MembershipUpgrade $upgrade): JsonResponse
+    {
+        $data = $request->validate(['expected_price' => ['required', 'numeric', 'min:0']]);
+        $membership = $this->gym($request, $gymId)->memberships()->findOrFail($membershipId);
+        $result = $upgrade->run($membership->membership_id, (float) $data['expected_price'], null, $request->user());
+
+        return response()->json(['message' => $result['message'], 'data' => ($result['membership'] ?? null)?->toApiArray()], $result['status']);
     }
 
     /** A member reserved online and paid cash at the desk: record it and activate the membership. */
@@ -269,7 +293,7 @@ class GymOwnerController extends Controller
         $gym = $this->gym($request, $gymId);
         $membership = $gym->memberships()->with('athlete')->findOrFail($membershipId);
 
-        if (in_array($membership->status, ['cancelled', 'expired'], true)) {
+        if (in_array($membership->status, ['cancelled', 'expired', 'upgraded'], true)) {
             return response()->json(['message' => 'This membership is not active.'], 409);
         }
 
@@ -398,7 +422,8 @@ class GymOwnerController extends Controller
             return response()->json(['access' => 'denied', 'message' => 'Unknown member.'], 422);
         }
 
-        $membership = $athlete->memberships()->where('gym_id', $gym->gym_id)->validOn()->latest('end_date')->first();
+        $membership = $athlete->memberships()->where('gym_id', $gym->gym_id)->validOn()
+            ->orderByRaw("CASE WHEN tier = 'vip' THEN 0 ELSE 1 END")->latest('end_date')->first();
 
         // A confirmed gym session around now also grants entry, and the athlete came to it.
         $session = $athlete->bookings()
@@ -434,6 +459,7 @@ class GymOwnerController extends Controller
         return response()->json([
             'access' => 'granted',
             'member' => $athlete->user->name,
+            'tier' => $membership?->tier,
             'message' => "Welcome, {$athlete->user->name}!",
             'membership_end_date' => $membership?->end_date?->format('Y-m-d'),
             'check_in_time' => $attendance->check_in_time->toIso8601String(),
@@ -514,7 +540,9 @@ class GymOwnerController extends Controller
             'revenue_memberships' => round($membershipRevenue, 2),
             'revenue_sessions' => round($sessionRevenue, 2),
             'active_members' => $gym->memberships()->validOn()->count(),
+            'vip_members' => $gym->memberships()->validOn()->where('tier', 'vip')->count(),
             'new_memberships' => $gym->memberships()
+                ->whereNull('upgraded_from')
                 ->where('created_at', '>=', $start->utc())
                 ->where('created_at', '<', $end->utc())
                 ->count(),

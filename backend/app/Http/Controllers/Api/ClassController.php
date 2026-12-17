@@ -30,13 +30,14 @@ class ClassController extends Controller
             ->get()
             ->filter(fn (AvailabilitySlot $s) => $bookings->providerIsListed($s) && $s->providerUser()?->is_active);
 
-        $mine = $request->user()->athlete?->athlete_id ?? 0;
+        $athlete = $request->user()->athlete?->load('memberships');
+        $mine = $athlete?->athlete_id ?? 0;
         $booked = Booking::where('athlete_id', $mine)->active()->whereIn('slot_id', $classes->pluck('slot_id'))->pluck('slot_id');
         $waiting = WaitlistEntry::open()->where('athlete_id', $mine)->whereIn('slot_id', $classes->pluck('slot_id'))->get()->keyBy('slot_id');
 
         return response()->json([
             'from' => $from->toDateString(),
-            'data' => $classes->map(fn (AvailabilitySlot $s) => $s->toApiArray() + [
+            'data' => $classes->map(fn (AvailabilitySlot $s) => $s->toApiArray($athlete) + [
                 'booked' => $booked->contains($s->slot_id),
                 'waiting' => $waiting->get($s->slot_id)?->toApiArray(),
             ])->values(),

@@ -36,6 +36,7 @@ function SlotForm({ slot, gyms, onClose, onSaved }) {
     session_mode: slot?.session_mode || 'in_person',
     capacity: slot?.capacity || (isOwner ? 10 : 1),
     price: slot ? slot.price : '',
+    member_price: slot?.member_price ?? '',
     repeat_weeks: 0,
     gym_id: slot?.gym_id || gyms?.[0]?.gym_id || '',
     title: slot?.title || '',
@@ -73,6 +74,7 @@ function SlotForm({ slot, gyms, onClose, onSaved }) {
       session_mode: isOwner ? 'in_person' : form.session_mode,
       capacity: Number(form.capacity),
       price: form.price === '' ? null : Number(form.price),
+      ...(isOwner ? { member_price: isClass && form.member_price !== '' ? Number(form.member_price) : null } : {}),
     }
     try {
       if (slot) {
@@ -139,6 +141,11 @@ function SlotForm({ slot, gyms, onClose, onSaved }) {
         </label>
         {isClass && (
           <>
+            {isOwner && (
+              <Field label={t('Price for members')} hint={t('Empty = members pay the normal price. 0 = free for members. VIP members never pay for classes.')} error={errors.member_price}>
+                <Input type="number" min="0" value={form.member_price} onChange={set('member_price')} />
+              </Field>
+            )}
             <div className="grid grid-3">
               <Field label={t('Class name')} error={errors.title}>
                 <Input value={form.title} onChange={set('title')} maxLength={80} placeholder={t('e.g. Morning Yoga')} />
@@ -285,7 +292,10 @@ export default function Slots() {
                       {s.held_count > 0 && <div className="muted small">{t('Held for the waiting list: {n}', { n: s.held_count })}</div>}
                       {s.waiting_count > 0 && <div className="muted small">{t('Waiting: {n}', { n: s.waiting_count })}</div>}
                     </td>
-                    <td>{money(s.price)}</td>
+                    <td>
+                      {money(s.price)}
+                      {s.member_price !== null && <div className="muted small">{t('Members')}: {s.member_price > 0 ? money(s.member_price) : t('Free')}</div>}
+                    </td>
                     <td>
                       <StatusBadge status={s.status} />
                     </td>

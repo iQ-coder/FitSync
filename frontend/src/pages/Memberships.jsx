@@ -4,6 +4,8 @@ import api from '../services/api'
 import { useApi } from '../lib/hooks'
 import { usePrefs } from '../lib/prefs'
 import { Link } from '../lib/router'
+import { UpgradeModal } from '../components/Checkout'
+import { MembershipType, VipBadge } from '../components/Vip'
 import { Alert, Button, Card, Empty, ErrorBox, Loader, Page, StatusBadge } from '../components/ui'
 
 /** Rotating member QR (use case "Scan QR & Check-in"): refreshes every window. */
@@ -68,6 +70,7 @@ export default function Memberships() {
   const attendance = useApi('/attendance')
   const list = memberships.data?.data || []
   const valid = list.filter((m) => m.is_valid_today)
+  const [upgrade, setUpgrade] = useState(null)
 
   return (
     <Page
@@ -81,6 +84,7 @@ export default function Memberships() {
           {valid.length === 0 && memberships.data && (
             <Alert tone="warning">{t('You have no active membership today. Entry will be refused unless you booked a gym session.')}</Alert>
           )}
+          {valid.some((m) => m.tier === 'vip') && <p className="center m0"><VipBadge /></p>}
           <CheckInQr />
         </Card>
 
@@ -92,35 +96,22 @@ export default function Memberships() {
             ) : list.length === 0 ? (
               <Empty icon="⌖" title={t('No memberships yet')} action={<Link to="/discover?type=gyms"><Button>{t('Browse gyms')}</Button></Link>} />
             ) : (
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>{t('Gym')}</th>
-                    <th>{t('Type')}</th>
-                    <th>{t('Valid')}</th>
-                    <th>{t('Price')}</th>
-                    <th>{t('Status')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {list.map((m) => (
-                    <tr key={m.membership_id}>
-                      <td>
-                        <Link to={`/gyms/${m.gym_id}`}>{m.gym_name}</Link>
-                      </td>
-                      <td>{t(m.membership_type.charAt(0).toUpperCase() + m.membership_type.slice(1))}</td>
-                      <td className="small">
-                        {date(m.start_date)} → {date(m.end_date)}
-                      </td>
-                      <td>{money(m.price)}</td>
-                      <td>
-                        <StatusBadge status={m.status} />
-                        {m.status === 'pending' && <div className="muted small">{t('Pay at the desk to activate')}</div>}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <div className="list">
+                {list.map((m) => (
+                  <div key={m.membership_id} className="membership-row">
+                    <div className="row between wrap gap-sm">
+                      <Link to={`/gyms/${m.gym_id}`}><strong>{m.gym_name}</strong></Link>
+                      <StatusBadge status={m.status} />
+                    </div>
+                    <MembershipType membership={m} />
+                    <span className="muted small">{date(m.start_date)} → {date(m.end_date)} · {money(m.price)}</span>
+                    {m.status === 'pending' && <span className="muted small">{t('Pay at the desk to activate')}</span>}
+                    {m.upgrade_price !== null && (
+                      <div><Button size="sm" variant="ghost" onClick={() => setUpgrade(m)}>★ {t('Upgrade to VIP')} · {money(m.upgrade_price)}</Button></div>
+                    )}
+                  </div>
+                ))}
+              </div>
             )}
           </Card>
 
@@ -140,6 +131,7 @@ export default function Memberships() {
           </Card>
         </div>
       </div>
+      {upgrade && <UpgradeModal membership={upgrade} onClose={() => setUpgrade(null)} onDone={memberships.reload} />}
     </Page>
   )
 }

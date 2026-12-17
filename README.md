@@ -28,7 +28,7 @@ FitSync is a fitness platform built as a junior project at Al-Sham Private Unive
   - Cancellation rule for card payments: free until 12 hours before the session, half back after that. The athlete gets everything back when the provider cancels or has moved the session.
   - Attendance: trainers, nutritionists and gyms mark who came (a gym check-in does it automatically) and see who often misses their sessions.
   - Two sessions at the same time cannot be booked. Athletes get a reminder the day before and one hour before, and can add a session to their phone's calendar.
-  - When a slot is full, FitSync suggests other slots, and athletes can join a waiting list. A free seat is held for the first in line for up to 2 hours, then goes to the next.
+  - When a slot is full, FitSync suggests other slots, and athletes can join a waiting list. A free seat is held for the first in line (VIP members of the gym come first) for up to 2 hours, then goes to the next.
   - Online sessions take place in Jitsi video rooms, with chat as a fallback.
 - **Payments**
   - A simulated card gateway (test cards below).
@@ -41,7 +41,8 @@ FitSync is a fitness platform built as a junior project at Al-Sham Private Unive
   - **Weekly summary:** workouts, records, meals, water and weight next to the week before.
   - Trainers see their trainees' workouts and records, and can comment on them. Athletes choose who: a trainer who adds them by email sees nothing until they accept, booking a trainer shares the data too, and sharing can be stopped in Settings. Nutritionists work the same way: no health data or food diary without the athlete's yes.
 - **Gyms**
-  - Memberships, and a rotating QR check-in code (HMAC-signed, changes every 30 seconds).
+  - Memberships in two levels. Standard includes gym visits and lower member prices on classes (the gym sets them, per class). VIP, which a gym can offer, makes all its group classes free and puts the member first on waiting lists. Members can move up to VIP at any time and pay only the difference for the days that are left.
+  - A rotating QR check-in code (HMAC-signed, changes every 30 seconds).
   - Member, trainer and equipment management, plus reports.
 - **Supplement verification**
   - Scan a product's FitSync QR code to check that it is authentic, that it has not expired and that its distributor is approved.
@@ -134,7 +135,7 @@ On a phone, use **Settings > Install the app** to put FitSync on the home screen
 
 ```bash
 cd backend
-php artisan test              # 149 feature tests, in-memory SQLite
+php artisan test              # 158 feature tests, in-memory SQLite
 ```
 
 ## Demo data

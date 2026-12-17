@@ -86,6 +86,7 @@ class SlotController extends Controller
                     'session_mode' => $data['session_mode'],
                     'capacity' => $data['capacity'],
                     'price' => $data['price'] ?? null,
+                    'member_price' => $this->memberPrice($data, $class + $owner),
                     'status' => 'open',
                     'booked_count' => 0,
                 ]);
@@ -116,6 +117,7 @@ class SlotController extends Controller
             'session_mode' => ['sometimes', Rule::in(['in_person', 'online'])],
             'capacity' => ['sometimes', 'integer', 'min:1', 'max:500'],
             'price' => ['sometimes', 'nullable', 'numeric', 'min:0'],
+            'member_price' => ['sometimes', 'nullable', 'numeric', 'min:0'],
         ] + $this->classRules());
 
         $start = CarbonImmutable::parse($data['start_time'] ?? $slot->start_time)->utc();
@@ -140,6 +142,9 @@ class SlotController extends Controller
         }
 
         DB::transaction(function () use ($slot, $data, $class, $start, $end, $timeChanged) {
+            if (array_key_exists('member_price', $data) || ! $class['title']) {
+                $data['member_price'] = $this->memberPrice($data, $class + $slot->only('gym_id'));
+            }
             $slot->update(array_merge($data, $class, ['start_time' => $start, 'end_time' => $end]));
 
             if ($timeChanged) {
@@ -197,6 +202,7 @@ class SlotController extends Controller
             'session_mode' => ['required', Rule::in(['in_person', 'online'])],
             'capacity' => ['required', 'integer', 'min:1', 'max:500'],
             'price' => ['sometimes', 'nullable', 'numeric', 'min:0'],
+            'member_price' => ['sometimes', 'nullable', 'numeric', 'min:0'],
             'repeat_weeks' => ['sometimes', 'integer', 'min:0', 'max:12'],
         ] + $this->classRules();
 
@@ -248,6 +254,12 @@ class SlotController extends Controller
         }
 
         return $fields;
+    }
+
+    /** Only classes of a gym have a member price; gym visits are already part of every membership. */
+    private function memberPrice(array $data, array $slot): ?float
+    {
+        return ! empty($slot['gym_id']) && ! empty($slot['title']) && isset($data['member_price']) ? (float) $data['member_price'] : null;
     }
 
     private function tellCoach(AvailabilitySlot $slot, int $weeks): void

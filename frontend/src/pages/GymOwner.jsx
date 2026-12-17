@@ -6,6 +6,7 @@ import { todayISO, usePrefs } from '../lib/prefs'
 import { Link } from '../lib/router'
 import BarChart from '../components/BarChart'
 import QrScanner from '../components/QrScanner'
+import { MembershipType, VipBadge } from '../components/Vip'
 import {
   Alert, Badge, Button, Card, Empty, ErrorBox, Field, Grid, Input, Loader, Modal, Page, Select, Stat, StatusBadge, Tabs, Textarea,
 } from '../components/ui'
@@ -78,6 +79,7 @@ function GymForm({ gym, onClose, onSaved }) {
     capacity: gym?.capacity || 50,
     session_price: gym?.session_price ?? 10000,
     monthly_price: gym?.monthly_price ?? 150000,
+    vip_monthly_price: gym?.vip_monthly_price ?? '',
     opening_hours: gym?.opening_hours || '06:00 - 23:00',
     latitude: gym?.latitude ?? '',
     longitude: gym?.longitude ?? '',
@@ -120,6 +122,7 @@ function GymForm({ gym, onClose, onSaved }) {
     setBusy(true)
     setErrors({})
     const payload = { ...form, capacity: Number(form.capacity), session_price: Number(form.session_price), monthly_price: Number(form.monthly_price),
+      vip_monthly_price: form.vip_monthly_price === '' ? null : Number(form.vip_monthly_price),
       latitude: form.latitude === '' ? null : Number(form.latitude),
       longitude: form.longitude === '' ? null : Number(form.longitude) }
     try {
@@ -148,6 +151,9 @@ function GymForm({ gym, onClose, onSaved }) {
           <Field label={t('Monthly price')} error={errors.monthly_price}><Input type="number" min="0" value={form.monthly_price} onChange={set('monthly_price')} /></Field>
           <Field label={t('Single visit price')} error={errors.session_price}><Input type="number" min="0" value={form.session_price} onChange={set('session_price')} /></Field>
         </div>
+        <Field label={`★ ${t('VIP monthly price')}`} hint={t('Empty = no VIP. VIP members take all classes of this gym for free and are first on waiting lists.')} error={errors.vip_monthly_price}>
+          <Input type="number" min="0" value={form.vip_monthly_price} onChange={set('vip_monthly_price')} />
+        </Field>
         <Field label={t('Opening hours')}><Input value={form.opening_hours} onChange={set('opening_hours')} /></Field>
         <div className="stack-sm">
           <span className="field-label">{t('Map position')}</span>
@@ -201,7 +207,7 @@ export function Gyms() {
                 <Stat label={t('Equipment')} value={g.equipment_count} />
               </Grid>
               <p className="small">
-                {t('Monthly')}: <strong>{money(g.monthly_price)}</strong> · {t('Single visit')}: <strong>{money(g.session_price)}</strong> · {t('Capacity')}: {g.capacity}
+                {t('Monthly')}: <strong>{money(g.monthly_price)}</strong> · {g.vip_monthly_price !== null && <>VIP: <strong>{money(g.vip_monthly_price)}</strong> · </>}{t('Single visit')}: <strong>{money(g.session_price)}</strong> · {t('Capacity')}: {g.capacity}
               </p>
               <div className="row gap-sm">
                 <Button size="sm" variant="ghost" onClick={() => setEditing(g)}>{t('Edit')}</Button>
@@ -224,7 +230,7 @@ function MembersContent({ gym }) {
   const [status, setStatus] = useState('all')
   const { data, loading, error, reload } = useApi(`/owner/gyms/${gym.gym_id}/memberships`, { status })
   const [adding, setAdding] = useState(false)
-  const [form, setForm] = useState({ email: '', membership_type: 'monthly', start_date: todayISO() })
+  const [form, setForm] = useState({ email: '', membership_type: 'monthly', tier: 'standard', start_date: todayISO() })
   const [busy, setBusy] = useState(null)
   const list = data?.data || []
 
@@ -279,7 +285,7 @@ function MembersContent({ gym }) {
                       <strong>{m.athlete_name}</strong>
                       <div className="muted small">{m.athlete_email}</div>
                     </td>
-                    <td>{t(m.membership_type.charAt(0).toUpperCase() + m.membership_type.slice(1))}</td>
+                    <td><MembershipType membership={m} /></td>
                     <td className="small">{date(m.start_date)} → {date(m.end_date)}</td>
                     <td>{money(m.price)}</td>
                     <td><StatusBadge status={m.status} /></td>
@@ -287,6 +293,16 @@ function MembersContent({ gym }) {
                       {m.status === 'pending' && (
                         <Button size="sm" busy={busy === `pay${m.membership_id}`} onClick={() => act(`pay${m.membership_id}`, () => api.post(`${base}/${m.membership_id}/confirm-payment`), 'Payment confirmed. Membership is active.')}>
                           {t('Confirm payment')}
+                        </Button>
+                      )}
+                      {m.upgrade_price !== null && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          busy={busy === `vip${m.membership_id}`}
+                          onClick={() => window.confirm(t('Make {name} a VIP member? Take {amount} in cash for the days that are left.', { name: m.athlete_name, amount: money(m.upgrade_price) })) && act(`vip${m.membership_id}`, () => api.post(`${base}/${m.membership_id}/upgrade`, { expected_price: m.upgrade_price }), 'Upgraded to VIP.')}
+                        >
+                          ★ {t('Make VIP')}
                         </Button>
                       )}
                       {['active', 'expired'].includes(m.status) && (
@@ -349,6 +365,14 @@ function MembersContent({ gym }) {
                 <option value="yearly">{t('Yearly')}</option>
               </Select>
             </Field>
+            {gym.vip_monthly_price !== null && (
+              <Field label={t('Level')}>
+                <Select value={form.tier} onChange={(e) => setForm({ ...form, tier: e.target.value })}>
+                  <option value="standard">{t('Standard')}</option>
+                  <option value="vip">★ VIP</option>
+                </Select>
+              </Field>
+            )}
             <Field label={t('Start date')}>
               <Input type="date" value={form.start_date} onChange={(e) => setForm({ ...form, start_date: e.target.value })} />
             </Field>
@@ -668,7 +692,7 @@ function CheckInContent({ gym }) {
             <div className={`gate gate-${result.access}`}>
               <div className="gate-icon">{result.access === 'granted' ? '✓' : '✕'}</div>
               <h2>{t(result.access === 'granted' ? 'Access granted' : 'Access denied')}</h2>
-              {result.member && <strong>{result.member}</strong>}
+              {result.member && <strong>{result.member} {result.tier === 'vip' && <VipBadge />}</strong>}
               <p>{t(result.message)}</p>
               {result.membership_end_date && <p className="small">{t('Membership valid until {d}', { d: result.membership_end_date })}</p>}
             </div>
@@ -727,7 +751,7 @@ function ReportContent({ gym }) {
           <Grid cols={4}>
             <Stat label={t('Visits')} value={r.attendance_total} hint={t('{n} unique members', { n: r.unique_members })} />
             <Stat label={t('Revenue')} value={money(r.revenue_total)} hint={`${t('Memberships')}: ${money(r.revenue_memberships)} · ${t('Sessions')}: ${money(r.revenue_sessions)}`} />
-            <Stat label={t('Active members')} value={r.active_members} hint={t('{n} new this month', { n: r.new_memberships })} />
+            <Stat label={t('Active members')} value={r.active_members} hint={`${t('{n} new this month', { n: r.new_memberships })}${r.vip_members ? ` · VIP: ${r.vip_members}` : ''}`} />
             <Stat
               label={t('Equipment')}
               value={r.equipment_in_maintenance}

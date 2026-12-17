@@ -4,6 +4,7 @@ import { useAuth } from '../lib/auth'
 import { useNotify } from '../lib/notify'
 import { usePrefs } from '../lib/prefs'
 import { navigate } from '../lib/router'
+import { VipBadge } from './Vip'
 import { Badge, Button, Field, Modal, StarInput, StatusBadge, Textarea } from './ui'
 
 const TYPE_ICONS = { training: '🏋', consultation: '◉', gym_session: '⌂' }
@@ -84,6 +85,8 @@ export default function BookingCard({ booking, onChange, compact }) {
           <strong>{b.class_title ? `${b.class_title} · ${otherName}` : otherName}</strong>
           <StatusBadge status={b.status} />
           <Badge tone={b.session_mode === 'online' ? 'blue' : 'gray'}>{t(b.session_mode === 'online' ? 'Online' : 'In person')}</Badge>
+          {b.price_type === 'vip' && <VipBadge />}
+          {b.price_type === 'member' && <Badge tone="green">{t('Member')}</Badge>}
           {b.attendance && <Badge tone={b.attendance === 'attended' ? 'green' : 'red'}>{t(b.attendance === 'attended' ? 'Attended' : 'Missed')}</Badge>}
           {b.fallback_to_chat && <Badge tone="yellow">{t('Continued in chat')}</Badge>}
         </div>
@@ -94,8 +97,8 @@ export default function BookingCard({ booking, onChange, compact }) {
           <span>{t(b.class_title ? 'Class' : b.session_type === 'consultation' ? 'Consultation' : b.session_type === 'gym_session' ? 'Gym session' : 'Training session')}</span>
           {!compact && (
             <span>
-              {money(b.price)}
-              {b.payment && (
+              {b.price > 0 ? money(b.price) : t('Free')}
+              {b.price > 0 && b.payment && (
                 <>
                   {' · '}
                   {t(b.payment.method === 'card' ? 'Card' : 'Pay on arrival')} · <StatusBadge status={b.payment.status} />

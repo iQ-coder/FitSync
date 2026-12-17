@@ -29,13 +29,13 @@ class BookingService
 
     /**
      * @return array{status: string, booking?: Booking, message: string, alternatives?: Collection}
-     *   status: booked | full | unavailable | duplicate | clash | payment_failed
+     *   status: booked | full | unavailable | duplicate | clash | price_changed | payment_failed
      */
-    public function book(Athlete $athlete, int $slotId, string $method, array $card = []): array
+    public function book(Athlete $athlete, int $slotId, string $method, array $card = [], ?float $shownPrice = null): array
     {
         $this->waiting->expireOffers($slotId);
 
-        return DB::transaction(function () use ($athlete, $slotId, $method, $card) {
+        return DB::transaction(function () use ($athlete, $slotId, $method, $card, $shownPrice) {
             /** @var AvailabilitySlot|null $slot */
             $slot = AvailabilitySlot::whereKey($slotId)->lockForUpdate()->first();
 
@@ -75,7 +75,10 @@ class BookingService
                 ];
             }
 
-            $price = $slot->effectivePrice();
+            ['price' => $price, 'type' => $priceType] = $slot->priceFor($athlete->load('memberships'));
+            if ($shownPrice !== null && $price > $shownPrice) {
+                return ['status' => 'price_changed', 'message' => 'The price has changed. Open the page again to see the new one.'];
+            }
             $charge = null;
 
             if ($method === 'card' && $price > 0) {
@@ -108,6 +111,7 @@ class BookingService
                 'scheduled_at' => $slot->start_time,
                 'ends_at' => $slot->end_time,
                 'price' => $price,
+                'price_type' => $priceType,
                 'status' => $confirmed ? 'confirmed' : 'pending',
             ]);
 
@@ -128,7 +132,7 @@ class BookingService
                 'payment_date' => ($charge !== null || $price <= 0) ? now() : null,
             ]);
 
-            if ($payment->status === 'paid') {
+            if ($charge !== null) {
                 $this->issueInvoice($payment);
             }
 
@@ -294,6 +298,7 @@ class BookingService
             ->limit(5)
             ->get();
 
+        $athlete = $athleteId ? Athlete::with('memberships')->find($athleteId) : null;
         $column = $slot->trainer_id ? 'trainer_id' : ($slot->nutritionist_id ? 'nutritionist_id' : 'gym_id');
 
         $similar = (clone $base)
@@ -304,7 +309,7 @@ class BookingService
 
         return $sameProvider->concat($similar)
             ->filter(fn (AvailabilitySlot $s) => $this->providerIsListed($s) && ! ($athleteId && self::clash($athleteId, $s)))
-            ->map(fn (AvailabilitySlot $s) => $s->toApiArray())
+            ->map(fn (AvailabilitySlot $s) => $s->toApiArray($athlete))
             ->values();
     }
 

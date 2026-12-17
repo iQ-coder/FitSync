@@ -135,6 +135,7 @@ const STATUS_TONES = {
   checks_failed: 'red',
   unknown: 'red',
   archived: 'gray',
+  upgraded: 'blue',
   inactive: 'gray',
   processed: 'green',
   skipped: 'gray',

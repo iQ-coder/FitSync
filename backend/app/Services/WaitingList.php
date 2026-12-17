@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Waiting list for full sessions. When a seat becomes free it is held for the
- * first athlete in line, who then has some time to book it; otherwise it goes
+ * first athlete in line (VIP members of the gym come first), who then has some time to book it; otherwise it goes
  * to the next one. A held seat stays counted in the slot's booked_count.
  */
 class WaitingList
@@ -88,7 +88,7 @@ class WaitingList
             return;
         }
 
-        $waiting = WaitlistEntry::where('slot_id', $slot->slot_id)->where('status', 'waiting')->orderBy('waitlist_id')->with('athlete.user')->get();
+        $waiting = WaitlistEntry::queue($slot);
         // Never hold a seat longer than half of the time that is left.
         $until = now()->addMinutes((int) min(self::HOLD_MINUTES, $minutesLeft / 2));
         $tz = config('fitsync.timezone');
