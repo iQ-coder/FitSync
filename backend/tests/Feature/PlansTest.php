@@ -112,6 +112,9 @@ class PlansTest extends TestCase
 
         Sanctum::actingAs($nutritionist);
         $this->postJson('/api/nutritionist/clients', ['email' => $athlete->email])->assertCreated();
+        Sanctum::actingAs($athlete);
+        $this->postJson("/api/my-nutritionists/{$nutritionist->nutritionist->nutritionist_id}/accept")->assertOk();
+        Sanctum::actingAs($nutritionist);
 
         $plan = fn (string $title) => [
             'athlete_id' => $athlete->athlete->athlete_id,

@@ -5,20 +5,38 @@ import { useNotify } from '../lib/notify'
 import { usePrefs } from '../lib/prefs'
 import { Alert, Avatar, Button, Card, Modal } from './ui'
 
-/** Which trainers may see the athlete's data. `requestsOnly` shows just the ones waiting for an answer. */
-export default function TrainerAccess({ requestsOnly = false }) {
+const KINDS = {
+  trainers: {
+    request: 'A trainer wants to add you',
+    title: 'Trainers who can see my data',
+    shared: 'Trainers you accept or book can see your profile, email, health notes, weight, measurements and workouts. They cannot see your progress photos or meals.',
+    none: 'No trainer can see your data.',
+    stop: 'They will no longer see your data or change your plan. You keep the plan and your workouts. Booking them again shares your data again.',
+  },
+  nutritionists: {
+    request: 'A nutritionist wants to add you',
+    title: 'Nutritionists who can see my data',
+    shared: 'Nutritionists you accept or book can see your profile, email, health notes, weight and the meals you log. They cannot see your progress photos, measurements or workouts.',
+    none: 'No nutritionist can see your data.',
+    stop: 'They will no longer see your data or change your plan. You keep the plan and your meals. Booking them again shares your data again.',
+  },
+}
+
+/** Which trainers or nutritionists may see the athlete's data. `requestsOnly` shows just the ones waiting for an answer. */
+export default function DataAccess({ kind, requestsOnly = false }) {
+  const text = KINDS[kind]
   const { t, date } = usePrefs()
   const { toast } = useNotify()
-  const { data, error, reload } = useApi('/my-trainers')
+  const { data, error, reload } = useApi(`/my-${kind}`)
   const [busy, setBusy] = useState(null)
   const [stopping, setStopping] = useState(null)
   const all = data?.data || []
   const list = requestsOnly ? all.filter((x) => x.status === 'pending') : all
 
-  const run = async (trainer, accept) => {
-    setBusy(trainer.trainer_id)
+  const run = async (provider, accept) => {
+    setBusy(provider.id)
     try {
-      const url = `/my-trainers/${trainer.trainer_id}`
+      const url = `/my-${kind}/${provider.id}`
       const res = accept ? await api.post(`${url}/accept`) : await api.delete(url)
       toast(t(res.data.message))
     } catch (e) {
@@ -34,14 +52,14 @@ export default function TrainerAccess({ requestsOnly = false }) {
 
   return (
     <Card
-      title={t(requestsOnly ? 'A trainer wants to add you' : 'Trainers who can see my data')}
-      subtitle={t('Trainers you accept or book can see your profile, email, health notes, weight, measurements and workouts. They cannot see your progress photos or meals.')}
+      title={t(requestsOnly ? text.request : text.title)}
+      subtitle={t(text.shared)}
     >
       {error && <Alert tone="error">{t(error)}</Alert>}
-      {data && !list.length && <p className="muted m0">{t('No trainer can see your data.')}</p>}
+      {data && !list.length && <p className="muted m0">{t(text.none)}</p>}
       <div className="stack">
         {list.map((x) => (
-          <div key={x.trainer_id} className="trainer-access">
+          <div key={x.id} className="trainer-access">
             <Avatar name={x.name} size={38} />
             <div className="trainer-access-name">
               <strong>{x.name}</strong>
@@ -53,8 +71,8 @@ export default function TrainerAccess({ requestsOnly = false }) {
             <div className="row gap-sm">
               {x.status === 'pending' ? (
                 <>
-                  <Button size="sm" busy={busy === x.trainer_id} onClick={() => run(x, true)}>{t('Accept')}</Button>
-                  <Button size="sm" variant="ghost" disabled={busy === x.trainer_id} onClick={() => run(x, false)}>{t('Decline')}</Button>
+                  <Button size="sm" busy={busy === x.id} onClick={() => run(x, true)}>{t('Accept')}</Button>
+                  <Button size="sm" variant="ghost" disabled={busy === x.id} onClick={() => run(x, false)}>{t('Decline')}</Button>
                 </>
               ) : (
                 <Button size="sm" variant="ghost" onClick={() => setStopping(x)}>{t('Stop sharing')}</Button>
@@ -69,7 +87,7 @@ export default function TrainerAccess({ requestsOnly = false }) {
         onClose={() => setStopping(null)}
         footer={<Button busy={busy !== null} onClick={() => run(stopping, false)}>{t('Stop sharing')}</Button>}
       >
-        <p className="m0">{t('They will no longer see your data or change your plan. You keep the plan and your workouts. Booking them again shares your data again.')}</p>
+        <p className="m0">{t(text.stop)}</p>
       </Modal>
     </Card>
   )

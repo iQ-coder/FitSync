@@ -10,8 +10,8 @@ use App\Models\NutritionPlan;
 use App\Models\Reminder;
 use App\Models\Supplement;
 use App\Models\User;
-use App\Services\BookingService;
 use App\Services\Notifier;
+use App\Services\SharingRequest;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -30,7 +30,8 @@ class NutritionistController extends Controller
         $nutritionist = $request->user()->nutritionist;
         $today = now(config('fitsync.timezone'))->toDateString();
 
-        $clients = $nutritionist->athletes()->with('user')->get();
+        $clients = $nutritionist->athletes()->wherePivot('status', 'active')->with('user')->get();
+        $pending = $nutritionist->athletes()->wherePivot('status', 'pending')->with('user')->get();
 
         return response()->json(['data' => $clients->map(function (Athlete $a) use ($nutritionist, $today) {
             $plan = $a->nutritionPlans()
@@ -53,9 +54,14 @@ class NutritionistController extends Controller
                 'active_plan' => $plan ? ['nutrition_plan_id' => $plan->nutrition_plan_id, 'title' => $plan->title, 'end_date' => $plan->end_date->format('Y-m-d')] : null,
                 'next_session' => $next?->scheduled_at?->toIso8601String(),
             ];
-        })->values()]);
+        })->values(), 'requests' => $pending->map(fn (Athlete $a) => [
+            // Only what the nutritionist typed: the athlete has not agreed to share anything yet.
+            'email' => $a->user?->email,
+            'asked_on' => $a->pivot->start_date,
+        ])->values()]);
     }
 
+    /** Ask an athlete to become a client. The nutritionist sees nothing until the athlete accepts. */
     public function addClient(Request $request): JsonResponse
     {
         $data = $request->validate(['email' => ['required', 'email']]);
@@ -65,11 +71,14 @@ class NutritionistController extends Controller
             return response()->json(['message' => 'No athlete account uses this email.'], 404);
         }
 
-        BookingService::link($athlete->nutritionists(), $request->user()->nutritionist->nutritionist_id);
+        $problem = SharingRequest::ask($athlete->nutritionists(), $request->user()->nutritionist->nutritionist_id, 'This athlete is already your client.');
+        if ($problem) {
+            return response()->json(['message' => $problem], 422);
+        }
 
-        Notifier::send($athlete->user_id, 'New nutritionist', "{$request->user()->name} added you as a client.", 'plan', '/nutrition');
+        Notifier::send($athlete->user_id, 'A nutritionist wants to add you', "{$request->user()->name} asks to see your health data and meals. Accept or decline.", 'plan', '/dashboard');
 
-        return response()->json(['message' => 'Client added.'], 201);
+        return response()->json(['message' => 'Request sent. The athlete has to accept it first.'], 201);
     }
 
     /** FR 17 + FR 20: health data, plans, and the last 14 days of meal logs vs target. */
@@ -176,7 +185,9 @@ class NutritionistController extends Controller
     /** FR 20: adjust the plan when needed. */
     public function updatePlan(Request $request, string $planId): JsonResponse
     {
-        $plan = $request->user()->nutritionist->nutritionPlans()->findOrFail($planId);
+        $nutritionist = $request->user()->nutritionist;
+        $plan = $nutritionist->nutritionPlans()->findOrFail($planId);
+        $this->client_($nutritionist, (string) $plan->athlete_id);
         $data = $this->validatePlan($request, false);
 
         DB::transaction(function () use ($plan, $data) {
@@ -215,9 +226,10 @@ class NutritionistController extends Controller
 
     // ------------------------------------------------------------ helpers
 
+    /** An athlete who shares their data with this nutritionist; anyone else is refused. */
     private function client_($nutritionist, string $athleteId): Athlete
     {
-        $athlete = $nutritionist->athletes()->with(['user'])->where('athletes.athlete_id', $athleteId)->first();
+        $athlete = $nutritionist->athletes()->wherePivot('status', 'active')->with(['user'])->where('athletes.athlete_id', $athleteId)->first();
 
         if (! $athlete) {
             throw ValidationException::withMessages(['athlete_id' => ['This athlete is not one of your clients.']]);

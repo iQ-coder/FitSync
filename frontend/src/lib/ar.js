@@ -1688,6 +1688,17 @@ const ar = {
   'You are already on this waiting list.': 'أنت بالفعل في قائمة الانتظار هذه.',
   'There is a free seat. You can book it now.': 'يوجد مقعد متاح. يمكنك حجزه الآن.',
   'Add to calendar': 'أضف إلى التقويم',
+  'A nutritionist wants to add you': 'أخصائي تغذية يريد إضافتك',
+  'Nutritionists who can see my data': 'أخصائيو التغذية الذين يمكنهم رؤية بياناتي',
+  'Nutritionists you accept or book can see your profile, email, health notes, weight and the meals you log. They cannot see your progress photos, measurements or workouts.': 'أخصائيو التغذية الذين تقبلهم أو تحجز معهم يمكنهم رؤية ملفك وبريدك الإلكتروني وملاحظاتك الصحية ووزنك والوجبات التي تسجّلها. لا يمكنهم رؤية صور تقدّمك أو قياساتك أو تمارينك.',
+  'No nutritionist can see your data.': 'لا يمكن لأي أخصائي تغذية رؤية بياناتك.',
+  'They will no longer see your data or change your plan. You keep the plan and your meals. Booking them again shares your data again.': 'لن يرى بياناتك بعد الآن ولن يعدّل خطتك. ستبقى لديك الخطة ووجباتك. إذا حجزت معه مجددًا فستُشارك بياناتك من جديد.',
+  'Athletes appear here after they book a consultation with you or accept your request.': 'يظهر الرياضيون هنا بعد أن يحجزوا استشارة معك أو يقبلوا طلبك.',
+  'You can see their health data and meals once they accept.': 'يمكنك رؤية بياناتهم الصحية ووجباتهم بعد أن يقبلوا.',
+  'This athlete is already your client.': 'هذا الرياضي عميل لديك بالفعل.',
+  'Accepted. This nutritionist can now see your health data and meals.': 'تم القبول. يمكن لأخصائي التغذية الآن رؤية بياناتك الصحية ووجباتك.',
+  'This nutritionist can no longer see your health data and meals.': 'لم يعد بإمكان أخصائي التغذية رؤية بياناتك الصحية ووجباتك.',
+  'Booking shares your profile, email, health notes, weight and logged meals with this nutritionist. You can stop this in Settings.': 'عند الحجز تُشارك ملفك وبريدك الإلكتروني وملاحظاتك الصحية ووزنك ووجباتك المسجّلة مع أخصائي التغذية هذا. يمكنك إيقاف ذلك من الإعدادات.',
 }
 
 export default ar

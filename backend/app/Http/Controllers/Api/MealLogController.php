@@ -238,28 +238,13 @@ class MealLogController extends Controller
         $athlete = Athlete::findOrFail($athleteId);
         $date = $request->validated('date');
 
-        $today = CarbonImmutable::now(
-            config('meal_tracking.timezone')
-        )->toDateString();
-
-        $hasActivePlan = $nutritionist->nutritionPlans()
-            ->where('athlete_id', $athlete->athlete_id)
-            ->where('is_active', true)
-            ->whereDate('start_date', '<=', $today)
-            ->whereDate('end_date', '>=', $today)
-            ->whereDate('start_date', '<=', $date)
-            ->whereDate('end_date', '>=', $date)
-            ->exists();
-
-        // Clients linked to this nutritionist (through a booking or added by email).
+        // Clients linked to this nutritionist (they booked or accepted a request).
         $isClient = $nutritionist->athletes()
             ->where('athletes.athlete_id', $athlete->athlete_id)
             ->wherePivot('status', 'active')
             ->exists();
 
-        $allowed = $hasActivePlan || $isClient;
-
-        abort_unless($allowed, 403);
+        abort_unless($isClient, 403);
 
         return response()->json([
             'athlete_id' => $athlete->athlete_id,
