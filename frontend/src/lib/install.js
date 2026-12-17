@@ -15,9 +15,9 @@ window.addEventListener('beforeinstallprompt', (e) => {
 })
 window.addEventListener('appinstalled', () => set(null))
 
-const isInstalled = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true
+export const isInstalled = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true
 // iPads report themselves as a Mac with a touch screen.
-const isApple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+export const isApple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
 
 /** state: 'installed' | 'ready' (button works) | 'ios' (by hand, from Safari) | 'unavailable' */
 export function useInstall() {

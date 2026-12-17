@@ -22,6 +22,7 @@ use App\Http\Controllers\Api\NutritionistController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\ProgressController;
+use App\Http\Controllers\Api\PushController;
 use App\Http\Controllers\Api\ReminderController;
 use App\Http\Controllers\Api\ReviewController;
 use App\Http\Controllers\Api\SlotController;
@@ -77,6 +78,12 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead']);
     Route::post('/notifications/{id}/read', [NotificationController::class, 'markRead'])->whereNumber('id');
     Route::delete('/notifications/{id}', [NotificationController::class, 'destroy'])->whereNumber('id');
+
+    // Notifications while the app is closed.
+    Route::get('/push/key', [PushController::class, 'key']);
+    Route::put('/push/subscription', [PushController::class, 'subscribe'])->middleware('throttle:30,1');
+    Route::delete('/push/subscription', [PushController::class, 'unsubscribe']);
+    Route::post('/push/test', [PushController::class, 'test'])->middleware('throttle:5,1');
 
     Route::get('/conversations', [MessageController::class, 'conversations']);
     Route::get('/contacts', [MessageController::class, 'contacts']);

@@ -11,9 +11,11 @@ class UserNotification extends Model
 
     protected $primaryKey = 'notification_id';
 
-    protected $fillable = ['user_id', 'title', 'message', 'type', 'link', 'is_read', 'delivery_status'];
+    protected $fillable = ['user_id', 'title', 'message', 'type', 'link', 'is_read', 'delivery_status', 'pushed_at'];
 
-    protected $casts = ['is_read' => 'boolean'];
+    protected $hidden = ['pushed_at'];
+
+    protected $casts = ['is_read' => 'boolean', 'pushed_at' => 'datetime'];
 
     public function user(): BelongsTo
     {
