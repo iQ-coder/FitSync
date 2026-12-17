@@ -8,6 +8,7 @@ import { todayISO, usePrefs } from '../lib/prefs'
 import { PasswordRules } from './Auth'
 import { Alert, Button, Card, Field, Input, Page, Select, StatusBadge, Textarea } from '../components/ui'
 import DataAccess from '../components/DataAccess'
+import { PushSetting } from '../components/PushSetting'
 
 function ProfileForm() {
   const { user, setUser } = useAuth()
@@ -215,7 +216,6 @@ function PasswordForm() {
 function Appearance() {
   const { t, theme, setTheme, lang, setLang } = usePrefs()
   const { state: installState, install } = useInstall()
-  const [perm, setPerm] = useState(() => ('Notification' in window ? Notification.permission : 'unsupported'))
   return (
     <Card title={t('Appearance & notifications')}>
       <div className="stack">
@@ -233,18 +233,7 @@ function Appearance() {
             <button type="button" className={lang === 'ar' ? 'active' : ''} onClick={() => setLang('ar')}>العربية</button>
           </div>
         </div>
-        <div className="row between">
-          <span>{t('Browser notifications')}</span>
-          {perm === 'granted' ? (
-            <StatusBadge status="active" />
-          ) : perm === 'default' ? (
-            <Button size="sm" variant="ghost" onClick={() => Notification.requestPermission().then(setPerm)}>
-              {t('Enable')}
-            </Button>
-          ) : (
-            <span className="muted small">{t(perm === 'denied' ? 'Blocked in browser settings' : 'Not supported')}</span>
-          )}
-        </div>
+        <PushSetting />
         <div className="row between">
           <span>{t('Install the app')}</span>
           {installState === 'installed' ? (

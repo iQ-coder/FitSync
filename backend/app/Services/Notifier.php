@@ -7,8 +7,8 @@ use App\Models\UserNotification;
 use Illuminate\Support\Collection;
 
 /**
- * Creates in-app notifications. The frontend polls /api/notifications and
- * shows new ones as browser notifications.
+ * Creates in-app notifications. The frontend polls /api/notifications; the
+ * command push:send brings them to devices where the app is closed.
  */
 class Notifier
 {

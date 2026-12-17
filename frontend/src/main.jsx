@@ -10,9 +10,9 @@ createRoot(document.getElementById('root')).render(
   </StrictMode>,
 )
 
-// Offline support: cache the app shell in production builds.
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
+// Offline support and notifications. During development the worker stores no files.
+if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {})
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js${import.meta.env.PROD ? '' : '?dev'}`).catch(() => {})
   })
 }

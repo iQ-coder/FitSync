@@ -1,0 +1,5 @@
+# Enough for PHP to create a key when the computer has no OpenSSL settings file (Windows).
+[req]
+default_bits = 2048
+distinguished_name = dn
+[dn]

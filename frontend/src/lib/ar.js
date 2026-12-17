@@ -1766,6 +1766,18 @@ const ar = {
   'This gym has no VIP membership.': 'لا يوجد اشتراك VIP في هذا النادي.',
   'VIP cannot cost less than the normal membership.': 'لا يمكن أن يكون VIP أرخص من الاشتراك العادي.',
   '1 month': 'شهر واحد',
+  'Notifications on this device': 'الإشعارات على هذا الجهاز',
+  'Send a test': 'إرسال تجربة',
+  'Turn off': 'إيقاف',
+  'Turn on': 'تشغيل',
+  'Get bookings, messages and reminders on this device, also when FitSync is closed.': 'استقبل الحجوزات والرسائل والتذكيرات على هذا الجهاز، حتى عندما يكون FitSync مغلقاً.',
+  'On iPhone, first put FitSync on the home screen: in Safari tap the Share button, then "Add to Home Screen". Open FitSync from there and turn notifications on.': 'على iPhone، أضف FitSync أولاً إلى الشاشة الرئيسية: في Safari اضغط زر المشاركة ثم "Add to Home Screen". افتح FitSync من هناك وشغّل الإشعارات.',
+  'Notifications are blocked for FitSync. Allow them in the settings of your phone or browser, then open FitSync again.': 'الإشعارات محظورة لـ FitSync. اسمح بها من إعدادات الهاتف أو المتصفح ثم افتح FitSync من جديد.',
+  'This browser cannot receive notifications. Try Chrome, Edge, Firefox or Safari.': 'لا يمكن لهذا المتصفح استقبال الإشعارات. جرّب Chrome أو Edge أو Firefox أو Safari.',
+  'This browser could not turn notifications on. Check the internet connection and try again.': 'تعذّر تشغيل الإشعارات في هذا المتصفح. تحقق من الاتصال بالإنترنت وحاول من جديد.',
+  'This browser cannot receive notifications.': 'لا يمكن لهذا المتصفح استقبال الإشعارات.',
+  'Notifications are on for this device.': 'الإشعارات مفعّلة على هذا الجهاز.',
+  'Test sent. It arrives in a few seconds.': 'تم إرسال التجربة. تصل خلال ثوانٍ.',
 }
 
 export default ar

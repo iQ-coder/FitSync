@@ -51,6 +51,7 @@ FitSync is a fitness platform built as a junior project at Al-Sham Private Unive
 - **Communication**
   - Reminders for meals, workouts and supplements, sent every minute by the scheduler.
   - In-app notifications and messaging.
+  - Notifications on the phone or computer while FitSync is closed (Web Push, standard encryption, no account or key needed). Each device is turned on in Settings; signing out stops them. On iPhone, FitSync must be on the home screen. They are sent by the scheduler below, which must be running.
 - **Admin**
   - Review certificates, manage users, handle account-deletion requests and run the supplement registry (with printable QR labels).
 
@@ -76,7 +77,7 @@ php artisan serve             # http://127.0.0.1:8000
 
 Before a presentation, `php artisan demo:reset` gives the two demo athletes fresh sample workouts, routines, meals and weights, dated up to today, and restores the demo trainer's plan. It deletes whatever was logged on those two accounts and changes nothing else.
 
-Run the reminder scheduler in a second terminal:
+Run the scheduler (reminders, and notifications for closed apps) in a second terminal:
 
 ```bash
 php artisan schedule:work
@@ -135,7 +136,7 @@ On a phone, use **Settings > Install the app** to put FitSync on the home screen
 
 ```bash
 cd backend
-php artisan test              # 158 feature tests, in-memory SQLite
+php artisan test              # 166 feature tests, in-memory SQLite
 ```
 
 ## Demo data

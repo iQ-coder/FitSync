@@ -1,11 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import api from '../services/api'
 import { useAuth } from './auth'
+import { pushIsOn, syncPush } from './push'
+import { navigate } from './router'
 
 /*
  * Toasts + in-app notifications. The notification list is polled every
  * 20 seconds; new items pop up as a toast and, when the user allowed it,
- * as a browser notification (reminders, bookings, plan updates...).
+ * as a browser notification (reminders, bookings, plan updates...). With push
+ * turned on (push.js) the service worker shows them, also when the app is closed.
  */
 
 const NotifyContext = createContext(null)
@@ -45,7 +48,7 @@ export function NotifyProvider({ children }) {
           .reverse()
           .forEach((n) => {
             toast(`${n.title}: ${n.message}`, 'info')
-            if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
+            if (!pushIsOn() && 'Notification' in window && Notification.permission === 'granted' && document.hidden) {
               try {
                 new Notification(n.title, { body: n.message, tag: `fitsync-${n.notification_id}` })
               } catch {
@@ -81,6 +84,27 @@ export function NotifyProvider({ children }) {
     setItems((list) => list.map((n) => ({ ...n, is_read: true })))
     setUnread(0)
   }, [])
+
+  // A notification was tapped: open its page and mark it as read.
+  const userId = user?.id
+  useEffect(() => {
+    if (!userId) return undefined
+    syncPush().catch(() => {})
+    const read = (id) => id && markRead(id).catch(() => {})
+    const started = window.location.hash.match(/[?&]n=(\d+)$/) // FitSync was closed
+    if (started) {
+      navigate(window.location.hash.slice(1, started.index), { replace: true })
+      read(Number(started[1]))
+    }
+    const onMessage = (e) => {
+      if (e.data?.type !== 'open-notification') return
+      navigate(e.data.path)
+      read(e.data.id)
+      poll()
+    }
+    navigator.serviceWorker?.addEventListener('message', onMessage)
+    return () => navigator.serviceWorker?.removeEventListener('message', onMessage)
+  }, [userId, markRead, poll])
 
   const remove = useCallback(async (id) => {
     await api.delete(`/notifications/${id}`)

@@ -69,6 +69,11 @@ return [
         'timeout_seconds' => 18, // both are asked at the same time
     ],
 
+    // Web Push. Contact for the push services (https://... or mailto:...); empty = APP_URL.
+    'push' => [
+        'contact' => env('FITSYNC_PUSH_CONTACT'),
+    ],
+
     'membership_months' => [
         'monthly' => 1,
         'quarterly' => 3,

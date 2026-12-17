@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { dropPush } from './push'
 import api, { clearCache, getToken, setToken } from '../services/api'
 
 const AuthContext = createContext(null)
@@ -70,6 +71,7 @@ export function AuthProvider({ children }) {
           await api.post('/logout')
         } catch {
           // Token may already be invalid; sign out locally anyway.
+          await dropPush().catch(() => {})
         }
         signOutLocal()
       },

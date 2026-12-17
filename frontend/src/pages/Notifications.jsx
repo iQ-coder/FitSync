@@ -1,6 +1,7 @@
 import { useNotify } from '../lib/notify'
 import { usePrefs } from '../lib/prefs'
 import { navigate } from '../lib/router'
+import { PushCard } from '../components/PushSetting'
 import { Button, Card, Empty, Page } from '../components/ui'
 
 export default function Notifications() {
@@ -14,6 +15,7 @@ export default function Notifications() {
       subtitle={t('{n} unread', { n: unread })}
       actions={unread > 0 && <Button variant="ghost" onClick={markAllRead}>{t('Mark all read')}</Button>}
     >
+      <PushCard />
       <Card>
         {items.length === 0 ? (
           <Empty icon="🔔" title={t('No notifications yet.')} />
