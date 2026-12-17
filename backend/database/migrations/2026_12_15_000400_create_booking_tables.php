@@ -146,7 +146,7 @@ return new class extends Migration
             $table->unsignedBigInteger('athlete_id');
             $table->unsignedBigInteger('trainer_id');
             $table->date('start_date');
-            // active | ended
+            // pending | active | declined | ended
             $table->string('status', 20)->default('active');
             $table->text('notes')->nullable();
             $table->timestamps();

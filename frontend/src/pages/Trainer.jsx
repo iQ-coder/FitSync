@@ -18,7 +18,7 @@ import {
 
 export const GOALS = { muscle_gain: 'Muscle gain', weight_loss: 'Weight loss', general_fitness: 'General fitness' }
 
-export function AddClientModal({ open, onClose, url, title, onAdded }) {
+export function AddClientModal({ open, onClose, url, title, onAdded, action = 'Add', hint = 'The athlete must already have a FitSync account.' }) {
   const { t } = usePrefs()
   const { toast } = useNotify()
   const [email, setEmail] = useState('')
@@ -42,9 +42,9 @@ export function AddClientModal({ open, onClose, url, title, onAdded }) {
   }
 
   return (
-    <Modal open={open} title={title} onClose={onClose} footer={<Button onClick={submit} busy={busy}>{t('Add')}</Button>}>
+    <Modal open={open} title={title} onClose={onClose} footer={<Button onClick={submit} busy={busy}>{t(action)}</Button>}>
       <div className="stack">
-        <Field label={t("Athlete's email")} hint={t('The athlete must already have a FitSync account.')}>
+        <Field label={t("Athlete's email")} hint={t(hint)}>
           <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
         </Field>
         {error && <Alert tone="error">{t(error)}</Alert>}
@@ -89,13 +89,14 @@ export function Trainees() {
   const { data, loading, error, reload } = useApi('/trainer/trainees')
   const [adding, setAdding] = useState(false)
   const list = data?.data || []
+  const requests = data?.requests || []
   const approved = user.profile?.certification_status === 'approved'
 
   return (
     <Page
       eyebrow={t('YOUR ATHLETES')}
       title={t('Trainees')}
-      subtitle={t('Athletes who booked you or that you added. Open one to see their progress.')}
+      subtitle={t('Athletes who booked you or accepted your request. Open one to see their progress.')}
       actions={<Button onClick={() => setAdding(true)} disabled={!approved}>+ {t('Add trainee')}</Button>}
     >
       <ErrorBox message={error} onRetry={reload} />
@@ -103,7 +104,7 @@ export function Trainees() {
         {loading && !data ? (
           <Loader />
         ) : list.length === 0 ? (
-          <Empty icon="♙" title={t('No trainees yet')} text={t('Athletes appear here after they book a session with you.')} />
+          <Empty icon="♙" title={t('No trainees yet')} text={t('Athletes appear here after they book a session with you or accept your request.')} />
         ) : (
           <div className="table-wrap">
             <table className="table">
@@ -126,7 +127,6 @@ export function Trainees() {
                       <div className="row gap-sm">
                         <Avatar name={a.name} size={30} />
                         <strong>{a.name}</strong>
-                        {a.relationship_status !== 'active' && <StatusBadge status={a.relationship_status} />}
                       </div>
                     </td>
                     <td>{a.fitness_goals ? t(GOALS[a.fitness_goals]) : '—'}</td>
@@ -152,7 +152,27 @@ export function Trainees() {
           </div>
         )}
       </Card>
-      <AddClientModal open={adding} onClose={() => setAdding(false)} url="/trainer/trainees" title={t('Add trainee')} onAdded={reload} />
+      {requests.length > 0 && (
+        <Card title={t('Waiting for an answer')} subtitle={t('You can see their progress once they accept.')}>
+          <div className="list">
+            {requests.map((r) => (
+              <div key={r.email} className="row gap-sm wrap">
+                <strong>{r.email}</strong>
+                <span className="muted small">{t('Asked on {date}', { date: date(r.asked_on) })}</span>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+      <AddClientModal
+        open={adding}
+        onClose={() => setAdding(false)}
+        url="/trainer/trainees"
+        title={t('Add trainee')}
+        action="Send request"
+        hint="The athlete gets a request and has to accept it before you can see anything. They need a FitSync account."
+        onAdded={reload}
+      />
     </Page>
   )
 }

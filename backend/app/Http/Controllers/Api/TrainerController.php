@@ -9,7 +9,6 @@ use App\Models\Exercise;
 use App\Models\TrainingPlan;
 use App\Models\User;
 use App\Models\WorkoutSession;
-use App\Services\BookingService;
 use App\Services\Notifier;
 use App\Services\TrainingStats;
 use App\Services\WeeklyStreak;
@@ -31,7 +30,8 @@ class TrainerController extends Controller
     {
         $trainer = $request->user()->trainer;
 
-        $athletes = $trainer->athletes()->with('user')->get();
+        $athletes = $trainer->athletes()->wherePivot('status', 'active')->with('user')->get();
+        $pending = $trainer->athletes()->wherePivot('status', 'pending')->with('user')->get();
 
         return response()->json(['data' => $athletes->map(function (Athlete $a) use ($trainer) {
             $plan = $a->trainingPlans()->where('trainer_id', $trainer->trainer_id)->where('status', 'active')->latest('start_date')->first();
@@ -52,10 +52,14 @@ class TrainerController extends Controller
                 'week' => array_intersect_key(WeeklyStreak::summary($a), ['goal' => 1, 'done' => 1]),
                 'latest_weight' => $a->progressWeights()->orderByDesc('date')->value('weight'),
             ];
-        })->values()]);
+        })->values(), 'requests' => $pending->map(fn (Athlete $a) => [
+            // Only what the trainer typed: the athlete has not agreed to share anything yet.
+            'email' => $a->user?->email,
+            'asked_on' => $a->pivot->start_date,
+        ])->values()]);
     }
 
-    /** Add an athlete as a trainee by email (e.g. met in person at the gym). */
+    /** Ask an athlete to become a trainee. The trainer sees nothing until the athlete accepts. */
     public function addTrainee(Request $request): JsonResponse
     {
         $data = $request->validate(['email' => ['required', 'email']]);
@@ -66,11 +70,27 @@ class TrainerController extends Controller
             return response()->json(['message' => 'No athlete account uses this email.'], 404);
         }
 
-        BookingService::link($athlete->trainers(), $request->user()->trainer->trainer_id);
+        $trainerId = $request->user()->trainer->trainer_id;
+        $link = $athlete->trainers()->find($trainerId)?->pivot;
 
-        Notifier::send($athlete->user_id, 'New trainer', "{$request->user()->name} added you as a trainee.", 'plan', '/workouts');
+        $problem = match (true) {
+            $link?->status === 'active' => 'This athlete is already your trainee.',
+            $link?->status === 'pending' => 'You already asked this athlete. Wait for their answer.',
+            $link !== null && $link->updated_at?->gt(now()->subDays(7)) => 'This athlete said no recently. You can ask again a week after their answer.',
+            default => null,
+        };
+        if ($problem) {
+            return response()->json(['message' => $problem], 422);
+        }
 
-        return response()->json(['message' => 'Trainee added.'], 201);
+        $athlete->trainers()->syncWithoutDetaching([$trainerId => [
+            'status' => 'pending',
+            'start_date' => now(config('fitsync.timezone'))->toDateString(),
+        ]]);
+
+        Notifier::send($athlete->user_id, 'A trainer wants to add you', "{$request->user()->name} asks to see your progress. Accept or decline.", 'plan', '/dashboard');
+
+        return response()->json(['message' => 'Request sent. The athlete has to accept it first.'], 201);
     }
 
     /** FR 16: one trainee's plans, adherence and body-measurement charts. */
@@ -193,6 +213,7 @@ class TrainerController extends Controller
     {
         $trainer = $request->user()->trainer;
         $plan = $trainer->trainingPlans()->findOrFail($planId);
+        $trainer->trainee((string) $plan->athlete_id);
         $data = $this->validatePlan($request, false);
 
         DB::transaction(function () use ($plan, $data) {

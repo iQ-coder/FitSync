@@ -297,6 +297,8 @@ class DemoSeeder extends Seeder
         // ----------------------------------------------------- nutrition plan
         $athlete->nutritionists()->syncWithoutDetaching([$nutritionist->nutritionist_id => ['start_date' => $today->subDays(20)->toDateString(), 'status' => 'active']]);
         $athlete->trainers()->syncWithoutDetaching([$trainer->trainer_id => ['start_date' => $today->subDays(20)->toDateString(), 'status' => 'active']]);
+        // A request waiting for the athlete's answer.
+        $athlete->trainers()->syncWithoutDetaching([$trainer2->trainer_id => ['start_date' => $today->toDateString(), 'status' => 'pending']]);
         $otherAthlete->trainers()->syncWithoutDetaching([$trainer2->trainer_id => ['start_date' => $today->subDays(12)->toDateString(), 'status' => 'active']]);
 
         $nPlan = NutritionPlan::where('athlete_id', $athlete->athlete_id)->where('title', 'Demo Nutrition Plan')->first()

@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\GymOwnerController;
 use App\Http\Controllers\Api\MealLogController;
 use App\Http\Controllers\Api\MembershipController;
 use App\Http\Controllers\Api\MessageController;
+use App\Http\Controllers\Api\MyTrainersController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\NutritionistController;
 use App\Http\Controllers\Api\PaymentController;
@@ -107,6 +108,11 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::post('/memberships', [MembershipController::class, 'store'])->middleware('throttle:20,1');
         Route::get('/check-in-code', [MembershipController::class, 'checkInCode']);
         Route::get('/attendance', [MembershipController::class, 'attendance']);
+
+        // Who may see the athlete's data
+        Route::get('/my-trainers', [MyTrainersController::class, 'index']);
+        Route::post('/my-trainers/{id}/accept', [MyTrainersController::class, 'accept'])->whereNumber('id');
+        Route::delete('/my-trainers/{id}', [MyTrainersController::class, 'destroy'])->whereNumber('id');
 
         Route::get('/training-plans', [AthleteTrainingController::class, 'plans']);
         Route::get('/training-plans/{id}/day', [AthleteTrainingController::class, 'day'])->whereNumber('id');
@@ -217,7 +223,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::get('/plans', [TrainerController::class, 'plans']);
 
         Route::middleware('certified')->group(function () {
-            Route::post('/trainees', [TrainerController::class, 'addTrainee']);
+            Route::post('/trainees', [TrainerController::class, 'addTrainee'])->middleware('throttle:20,1');
             Route::post('/plans', [TrainerController::class, 'storePlan']);
             Route::put('/plans/{id}', [TrainerController::class, 'updatePlan'])->whereNumber('id');
             Route::delete('/plans/{id}', [TrainerController::class, 'destroyPlan'])->whereNumber('id');

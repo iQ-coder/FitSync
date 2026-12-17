@@ -35,7 +35,7 @@ FitSync is a fitness platform built as a junior project at Al-Sham Private Unive
   - Diet plans, a food diary with macros, and hydration tracking saved to the account.
   - Scan the barcode of packaged food to add it to a meal (values from Open Food Facts), or type the label's values once and reuse them.
   - **Weekly summary:** workouts, records, meals, water and weight next to the week before.
-  - Trainers see their trainees' workouts and records, and can comment on them.
+  - Trainers see their trainees' workouts and records, and can comment on them. Athletes choose who: a trainer who adds them by email sees nothing until they accept, booking a trainer shares the data too, and sharing can be stopped in Settings.
 - **Gyms**
   - Memberships, and a rotating QR check-in code (HMAC-signed, changes every 30 seconds).
   - Member, trainer and equipment management, plus reports.
@@ -128,7 +128,7 @@ On a phone, use **Settings > Install the app** to put FitSync on the home screen
 
 ```bash
 cd backend
-php artisan test              # 115 feature tests, in-memory SQLite
+php artisan test              # 119 feature tests, in-memory SQLite
 ```
 
 ## Demo data

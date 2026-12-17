@@ -145,6 +145,7 @@ export function BookSlotModal({ slot, providerName, onClose, onBooked }) {
             {t(current.session_mode === 'online' ? 'Online (video)' : 'In person')} · {money(current.price)}
           </span>
         </div>
+        {current.trainer_id && <p className="muted small m0">{t('Booking shares your profile, email, health notes, weight, measurements and workouts with this trainer. You can stop this in Settings.')}</p>}
         <PaymentFields method={method} setMethod={setMethod} card={card} setCard={setCard} />
         {error && <Alert tone="error">{t(error)}</Alert>}
         {alternatives && (

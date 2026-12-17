@@ -48,6 +48,10 @@ class PlansTest extends TestCase
         // The athlete must be a trainee first.
         $this->postJson('/api/trainer/plans', $plan)->assertStatus(422);
         $this->postJson('/api/trainer/trainees', ['email' => $athlete->email])->assertCreated();
+        $this->postJson('/api/trainer/plans', $plan)->assertStatus(422); // the athlete has not accepted yet
+        Sanctum::actingAs($athlete);
+        $this->postJson("/api/my-trainers/{$trainer->trainer->trainer_id}/accept")->assertOk();
+        Sanctum::actingAs($trainer);
 
         // Mandatory fields are validated.
         $this->postJson('/api/trainer/plans', array_merge($plan, ['exercises' => []]))->assertStatus(422);
