@@ -3637,3 +3637,119 @@ textarea.input {
   display: flex;
   flex-direction: column;
 }
+
+/* Class timetable */
+.day-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(92px, 1fr));
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.day-strip button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 6px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: 12px;
+}
+
+.day-strip span,
+.day-strip small {
+  color: var(--text-secondary);
+}
+
+.day-strip strong {
+  font-size: 14px;
+}
+
+.day-strip .active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.class-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.class-card {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+}
+
+.class-time,
+.class-main,
+.class-book {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.class-time strong {
+  font-size: 18px;
+}
+
+.class-time span {
+  color: var(--text-secondary);
+  font-size: 12.5px;
+}
+
+.class-book {
+  align-items: flex-end;
+  text-align: end;
+}
+
+.class-full {
+  color: var(--primary-text);
+  font-weight: 700;
+}
+
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.check-row input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  accent-color: var(--primary);
+}
+
+@media (max-width: 640px) {
+  .class-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .class-filters > :last-child {
+    grid-column: 1 / -1;
+  }
+
+  .class-card {
+    grid-template-columns: 56px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .class-book {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    text-align: start;
+  }
+}

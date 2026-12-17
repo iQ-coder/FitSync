@@ -173,7 +173,7 @@ class DirectoryController extends Controller
     {
         return $relation->where('status', 'open')
             ->where('start_time', '>', now())
-            ->with(['trainer.user', 'nutritionist.user', 'gym'])
+            ->with(['trainer.user', 'nutritionist.user', 'gym', 'coach.user'])
             ->orderBy('start_time')
             ->limit(60)
             ->get()

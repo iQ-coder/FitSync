@@ -27,6 +27,7 @@ import { Programs, TraineeDetail, Trainees } from './pages/Trainer'
 import { ClientDetail, Clients, DietPlans } from './pages/Nutritionist'
 import { CheckIn, Equipment, Gyms, GymTrainers, Members, Reports } from './pages/GymOwner'
 import { DeletionRequests, SupplementRegistry, Users, Verifications } from './pages/Admin'
+import Classes from './pages/Classes'
 import './App.css'
 import './styles.css'
 
@@ -40,6 +41,7 @@ const ROUTES = [
   ['/trainers/:id', (p) => <ProviderDetail kind="trainers" id={p.id} />, ALL],
   ['/nutritionists/:id', (p) => <ProviderDetail kind="nutritionists" id={p.id} />, ALL],
   ['/gyms/:id', (p) => <GymDetail id={p.id} />, ALL],
+  ['/classes', () => <Classes />, ALL],
   ['/bookings', () => <Bookings />, ['athlete', ...PROVIDERS]],
   ['/messages', () => <Messages />, ALL],
   ['/notifications', () => <Notifications />, ALL],
