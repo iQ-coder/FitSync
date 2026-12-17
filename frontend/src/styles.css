@@ -3623,3 +3623,17 @@ textarea.input {
     visibility: visible;
   }
 }
+
+.trainer-access {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+}
+
+.trainer-access-name {
+  flex: 1 1 150px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}

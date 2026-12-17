@@ -144,12 +144,12 @@ class MessageController extends Controller
         if ($user->hasRole(User::ROLE_ATHLETE)) {
             $athlete = $user->athlete;
             $ids = $ids
-                ->merge($athlete->trainers()->with('user')->get()->pluck('user.id'))
+                ->merge($athlete->trainers()->wherePivot('status', 'active')->with('user')->get()->pluck('user.id'))
                 ->merge($athlete->nutritionists()->with('user')->get()->pluck('user.id'))
                 ->merge($athlete->memberships()->with('gym.owner')->get()->pluck('gym.owner.user_id'))
                 ->merge($athlete->bookings()->with(['trainer', 'nutritionist', 'gym.owner'])->get()->map(fn (Booking $b) => $b->providerUser()?->id));
         } elseif ($user->hasRole(User::ROLE_TRAINER)) {
-            $ids = $user->trainer->athletes()->pluck('athletes.user_id');
+            $ids = $user->trainer->athletes()->wherePivot('status', 'active')->pluck('athletes.user_id');
         } elseif ($user->hasRole(User::ROLE_NUTRITIONIST)) {
             $ids = $user->nutritionist->athletes()->pluck('athletes.user_id');
         } elseif ($user->hasRole(User::ROLE_GYM_OWNER)) {

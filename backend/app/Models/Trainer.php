@@ -66,10 +66,10 @@ class Trainer extends Model
             ->withTimestamps();
     }
 
-    /** One of this trainer's athletes; anyone else is refused. */
+    /** An athlete who shares their data with this trainer; anyone else is refused. */
     public function trainee(string $athleteId): Athlete
     {
-        return $this->athletes()->with(['user', 'progressGoal'])->where('athletes.athlete_id', $athleteId)->first()
+        return $this->athletes()->wherePivot('status', 'active')->with(['user', 'progressGoal'])->where('athletes.athlete_id', $athleteId)->first()
             ?? throw ValidationException::withMessages(['athlete_id' => ['This athlete is not one of your trainees.']]);
     }
 

@@ -7,6 +7,7 @@ import { useNotify } from '../lib/notify'
 import { todayISO, usePrefs } from '../lib/prefs'
 import { PasswordRules } from './Auth'
 import { Alert, Button, Card, Field, Input, Page, Select, StatusBadge, Textarea } from '../components/ui'
+import TrainerAccess from '../components/TrainerAccess'
 
 function ProfileForm() {
   const { user, setUser } = useAuth()
@@ -317,6 +318,7 @@ export default function Settings() {
         <ProfileForm />
         <div className="stack-lg">
           <Appearance />
+          {user.role === 'athlete' && <TrainerAccess />}
           <PasswordForm />
           {user.role !== 'admin' && <DeleteAccount />}
         </div>
