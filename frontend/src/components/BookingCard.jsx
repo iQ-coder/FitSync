@@ -52,6 +52,8 @@ export default function BookingCard({ booking, onChange, compact }) {
     }
   }
 
+  const mark = (came) => act(came ? 'came' : 'missed', () => api.put(`/bookings/${b.booking_id}/attendance`, { came }), 'Attendance saved.')
+
   const join = async () => {
     setBusy('join')
     try {
@@ -82,6 +84,7 @@ export default function BookingCard({ booking, onChange, compact }) {
           <strong>{b.class_title ? `${b.class_title} · ${otherName}` : otherName}</strong>
           <StatusBadge status={b.status} />
           <Badge tone={b.session_mode === 'online' ? 'blue' : 'gray'}>{t(b.session_mode === 'online' ? 'Online' : 'In person')}</Badge>
+          {b.attendance && <Badge tone={b.attendance === 'attended' ? 'green' : 'red'}>{t(b.attendance === 'attended' ? 'Attended' : 'Missed')}</Badge>}
           {b.fallback_to_chat && <Badge tone="yellow">{t('Continued in chat')}</Badge>}
         </div>
         <div className="booking-meta">
@@ -112,6 +115,7 @@ export default function BookingCard({ booking, onChange, compact }) {
           )}
           {active && b.room && <span>{t('Room')}: {b.room}</span>}
           {active && isAthlete && b.what_to_bring && <span>{t('Bring')}: {b.what_to_bring}</span>}
+          {active && b.history?.missed > 0 && <span>{t('Missed {n} of {total} sessions with you', { n: b.history.missed, total: b.history.missed + b.history.came })}</span>}
           {b.cancel_reason && <span className="muted">“{b.cancel_reason}”</span>}
         </div>
       </div>
@@ -144,10 +148,11 @@ export default function BookingCard({ booking, onChange, compact }) {
               {t('Mark cash received')}
             </Button>
           )}
-          {!isAthlete && b.status === 'confirmed' && started && (
-            <Button size="sm" variant="ghost" onClick={() => act('complete', () => api.post(`/bookings/${b.booking_id}/complete`), 'Session marked as completed.')} busy={busy === 'complete'}>
-              {t('Mark completed')}
-            </Button>
+          {!isAthlete && b.can_mark_attendance && !b.attendance && (
+            <>
+              <Button size="sm" onClick={() => mark(true)} busy={busy === 'came'}>{t('Came')}</Button>
+              <Button size="sm" variant="ghost" onClick={() => mark(false)} busy={busy === 'missed'}>{t("Didn't come")}</Button>
+            </>
           )}
 
           {isAthlete && b.can_review && (

@@ -12,6 +12,7 @@ use App\Models\MaintenanceSchedule;
 use App\Models\Payment;
 use App\Models\Trainer;
 use App\Models\User;
+use App\Services\AttendanceBook;
 use App\Services\BookingService;
 use App\Services\CheckInCode;
 use App\Services\Notifier;
@@ -377,7 +378,7 @@ class GymOwnerController extends Controller
      * Use case 4 "Scan QR & Check-in": the gate scanner (owner's device)
      * reads the member's rotating QR code.
      */
-    public function checkIn(Request $request, string $gymId, CheckInCode $codes): JsonResponse
+    public function checkIn(Request $request, string $gymId, CheckInCode $codes, AttendanceBook $book): JsonResponse
     {
         $gym = $this->gym($request, $gymId);
         $data = $request->validate(['code' => ['required', 'string', 'max:200']]);
@@ -399,13 +400,15 @@ class GymOwnerController extends Controller
 
         $membership = $athlete->memberships()->where('gym_id', $gym->gym_id)->validOn()->latest('end_date')->first();
 
-        // A confirmed gym session booked for today also grants entry.
-        $booking = $membership ? null : $athlete->bookings()
+        // A confirmed gym session around now also grants entry, and the athlete came to it.
+        $session = $athlete->bookings()
             ->where('gym_id', $gym->gym_id)
             ->where('status', 'confirmed')
             ->where('scheduled_at', '<=', now()->addHour())
             ->where('ends_at', '>=', now())
+            ->orderBy('scheduled_at')
             ->first();
+        $booking = $membership ? null : $session;
 
         if (! $membership && ! $booking) {
             Notifier::send($athlete->user_id, 'Entry refused', "You have no active membership at {$gym->name}. Please renew it to enter.", 'system', '/memberships');
@@ -424,6 +427,9 @@ class GymOwnerController extends Controller
             'booking_id' => $booking?->booking_id,
             'check_in_time' => now(),
         ]);
+        if ($session) {
+            $book->mark($session, true);
+        }
 
         return response()->json([
             'access' => 'granted',

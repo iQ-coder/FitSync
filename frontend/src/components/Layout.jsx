@@ -34,6 +34,7 @@ export const NAV = {
     { to: '/bookings', icon: '◷', label: 'Sessions' },
     { to: '/slots', icon: '▤', label: 'Availability' },
     { to: '/classes', icon: '☰', label: 'Class timetable' },
+    { to: '/attendance', icon: '☑', label: 'Attendance' },
     { to: '/trainees', icon: '♙', label: 'Trainees' },
     { to: '/programs', icon: '🏋', label: 'Program Builder' },
     { section: 'ACCOUNT' },
@@ -46,6 +47,7 @@ export const NAV = {
     { to: '/dashboard', icon: '▦', label: 'Dashboard' },
     { to: '/bookings', icon: '◷', label: 'Consultations' },
     { to: '/slots', icon: '▤', label: 'Availability' },
+    { to: '/attendance', icon: '☑', label: 'Attendance' },
     { to: '/clients', icon: '♙', label: 'Clients' },
     { to: '/diet-plans', icon: '◉', label: 'Diet Plans' },
     { section: 'ACCOUNT' },
@@ -65,6 +67,7 @@ export const NAV = {
     { section: 'SESSIONS' },
     { to: '/bookings', icon: '◷', label: 'Booking Requests' },
     { to: '/slots', icon: '▤', label: 'Session Slots' },
+    { to: '/attendance', icon: '☑', label: 'Attendance' },
     { to: '/messages', icon: '✉', label: 'Messages' },
   ],
   admin: [

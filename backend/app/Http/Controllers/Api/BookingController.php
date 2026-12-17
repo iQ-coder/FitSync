@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AvailabilitySlot;
 use App\Models\Booking;
 use App\Models\User;
+use App\Services\AttendanceBook;
 use App\Services\BookingService;
 use App\Services\CalendarFile;
 use App\Services\Notifier;
@@ -50,8 +51,11 @@ class BookingController extends Controller
             ->limit(200)
             ->get();
 
+        // Providers see how often this athlete came to their sessions before.
+        $history = $user->hasRole(User::ROLE_ATHLETE) ? null : AttendanceBook::history($user);
+
         return response()->json([
-            'data' => $bookings->map(fn (Booking $b) => $b->toApiArray())->values(),
+            'data' => $bookings->map(fn (Booking $b) => $b->toApiArray() + ($history ? ['history' => $history->get($b->athlete_id)] : []))->values(),
         ]);
     }
 
@@ -182,31 +186,6 @@ class BookingController extends Controller
         $this->bookings->reject($booking, $data['reason'] ?? null);
 
         return response()->json(['message' => 'Booking rejected.', 'data' => $booking->fresh(self::RELATIONS)->toApiArray()]);
-    }
-
-    public function complete(Request $request, string $id): JsonResponse
-    {
-        $booking = $this->providerBooking($request, $id);
-
-        if ($booking->status !== 'confirmed') {
-            return response()->json(['message' => 'Only confirmed bookings can be completed.'], 409);
-        }
-
-        if ($booking->scheduled_at->isFuture()) {
-            return response()->json(['message' => 'The session has not started yet.'], 409);
-        }
-
-        $booking->update(['status' => 'completed']);
-
-        Notifier::send(
-            $booking->athlete?->user_id,
-            'How was your session?',
-            "Your session with {$booking->providerName()} is complete. Leave a review to help other athletes.",
-            'booking',
-            '/bookings'
-        );
-
-        return response()->json(['message' => 'Session marked as completed.', 'data' => $booking->fresh(self::RELATIONS)->toApiArray()]);
     }
 
     /** Provider records the cash received at the venue. */

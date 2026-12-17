@@ -12,6 +12,7 @@ use App\Models\Payment;
 use App\Models\TrainingLog;
 use App\Models\TrainingPlan;
 use App\Models\User;
+use App\Services\AttendanceBook;
 use App\Services\TrainingStats;
 use App\Services\WeeklyStreak;
 use Carbon\CarbonImmutable;
@@ -118,6 +119,7 @@ class DashboardController extends Controller
             'clients_count' => $profile->athletes()->wherePivot('status', 'active')->count(),
             'upcoming_bookings' => $this->upcoming(Booking::forProvider($user)),
             'pending_requests' => Booking::forProvider($user)->where('status', 'pending')->count(),
+            'attendance_to_mark' => AttendanceBook::open($user)->whereNull('attendance')->count(),
             'sessions_this_month' => Booking::forProvider($user)
                 ->whereIn('status', ['confirmed', 'completed'])
                 ->where('scheduled_at', '>=', $monthStart)
@@ -145,6 +147,7 @@ class DashboardController extends Controller
             'active_members' => GymMembership::whereIn('gym_id', $gymIds)->validOn()->count(),
             'check_ins_today' => GymAttendance::whereIn('gym_id', $gymIds)->where('check_in_time', '>=', $dayStart->utc())->count(),
             'pending_requests' => Booking::forProvider($user)->where('status', 'pending')->count(),
+            'attendance_to_mark' => AttendanceBook::open($user)->whereNull('attendance')->count(),
             'pending_membership_payments' => GymMembership::whereIn('gym_id', $gymIds)->where('status', 'pending')->count(),
             'revenue_this_month' => Payment::earnedSum(Payment::query()
                 ->where('payment_date', '>=', $monthStart->utc())

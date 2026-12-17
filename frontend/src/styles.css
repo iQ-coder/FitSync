@@ -3783,3 +3783,19 @@ textarea.input {
   justify-content: space-between;
   gap: 10px;
 }
+
+/* ------------------------------------------------------------------ Attendance */
+
+.attendance-person {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.attendance-person > strong {
+  flex: 1;
+  min-width: 120px;
+}

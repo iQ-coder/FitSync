@@ -13,6 +13,9 @@ class Booking extends Model
 {
     public const ACTIVE_STATUSES = ['pending', 'confirmed'];
 
+    /** Attendance can be marked or corrected until this many days after the session. */
+    public const ATTENDANCE_DAYS = 14;
+
     protected $primaryKey = 'booking_id';
 
     protected $fillable = [
@@ -20,6 +23,7 @@ class Booking extends Model
         'session_type', 'session_mode', 'scheduled_at', 'ends_at', 'price',
         'meeting_link', 'fallback_to_chat', 'started_at', 'status', 'cancel_reason',
         'reminded_day_at', 'reminded_hour_at', 'moved_at',
+        'attendance', 'attendance_marked_at',
     ];
 
     protected $casts = [
@@ -29,6 +33,7 @@ class Booking extends Model
         'reminded_day_at' => 'datetime',
         'reminded_hour_at' => 'datetime',
         'moved_at' => 'datetime',
+        'attendance_marked_at' => 'datetime',
         'price' => 'decimal:2',
         'fallback_to_chat' => 'boolean',
     ];
@@ -163,9 +168,17 @@ class Booking extends Model
         return $this->ends_at !== null && $this->ends_at->isPast();
     }
 
+    public function canMarkAttendance(): bool
+    {
+        return in_array($this->status, ['confirmed', 'completed'], true)
+            && $this->scheduled_at->isPast()
+            && $this->ends_at->gte(now()->subDays(self::ATTENDANCE_DAYS));
+    }
+
     public function canBeReviewed(): bool
     {
         return in_array($this->status, ['confirmed', 'completed'], true)
+            && $this->attendance !== 'missed'
             && $this->hasEnded()
             && ! $this->review()->exists();
     }
@@ -187,6 +200,8 @@ class Booking extends Model
             'price' => (float) $this->price,
             'status' => $this->status,
             'cancel_reason' => $this->cancel_reason,
+            'attendance' => $this->attendance,
+            'can_mark_attendance' => $this->canMarkAttendance(),
             'meeting_link' => $this->meeting_link,
             'fallback_to_chat' => $this->fallback_to_chat,
             'started_at' => $this->started_at?->toIso8601String(),
