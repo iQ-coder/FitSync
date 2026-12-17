@@ -26,6 +26,7 @@ use App\Http\Controllers\Api\SlotController;
 use App\Http\Controllers\Api\SupplementController;
 use App\Http\Controllers\Api\TrainerController;
 use App\Http\Controllers\Api\VerificationController;
+use App\Http\Controllers\Api\WaitingListController;
 use App\Http\Controllers\Api\WaterController;
 use App\Http\Controllers\Api\WeeklySummaryController;
 use App\Http\Controllers\Api\WorkoutCommentController;
@@ -101,6 +102,9 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     */
     Route::middleware('role:athlete')->group(function () {
         Route::post('/bookings', [BookingController::class, 'store'])->middleware('throttle:20,1');
+        Route::get('/waiting-list', [WaitingListController::class, 'index']);
+        Route::post('/slots/{id}/waiting-list', [WaitingListController::class, 'store'])->whereNumber('id')->middleware('throttle:20,1');
+        Route::delete('/slots/{id}/waiting-list', [WaitingListController::class, 'destroy'])->whereNumber('id');
         Route::post('/reviews', [ReviewController::class, 'store']);
 
         Route::get('/payments', [PaymentController::class, 'index']);

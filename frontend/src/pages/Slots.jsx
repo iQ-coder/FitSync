@@ -282,6 +282,8 @@ export default function Slots() {
                     <td>
                       {s.booked_count}/{s.capacity}
                       {s.attendees?.length > 0 && <div className="muted small">{s.attendees.map((a) => a.name).join(', ')}</div>}
+                      {s.held_count > 0 && <div className="muted small">{t('Held for the waiting list: {n}', { n: s.held_count })}</div>}
+                      {s.waiting_count > 0 && <div className="muted small">{t('Waiting: {n}', { n: s.waiting_count })}</div>}
                     </td>
                     <td>{money(s.price)}</td>
                     <td>

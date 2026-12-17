@@ -124,6 +124,16 @@ class AvailabilitySlot extends Model
         };
     }
 
+    public function displayName(): string
+    {
+        return $this->title ? "{$this->title} ({$this->providerName()})" : 'Session with '.$this->providerName();
+    }
+
+    public function waitlist(): HasMany
+    {
+        return $this->hasMany(WaitlistEntry::class, 'slot_id', 'slot_id');
+    }
+
     public function toApiArray(): array
     {
         return [

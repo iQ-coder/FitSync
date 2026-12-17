@@ -41,7 +41,15 @@ function ClassCard({ c, canBook, onPick }) {
         {c.booked ? (
           <Link to="/bookings"><Badge tone="green">✓ {t('Booked')}</Badge></Link>
         ) : (
-          canBook && <Button size="sm" disabled={full} onClick={() => onPick(c)}>{t('Book')}</Button>
+          canBook && (
+            <Button size="sm" variant={full && c.waiting?.status !== 'offered' ? 'ghost' : undefined} onClick={() => onPick(c)}>
+              {c.waiting?.status === 'offered'
+                ? t('Book your seat')
+                : c.waiting
+                  ? t('Waiting: number {n}', { n: c.waiting.position })
+                  : t(full ? 'Join the waiting list' : 'Book')}
+            </Button>
+          )
         )}
       </div>
     </Card>
@@ -129,7 +137,7 @@ export default function Classes() {
           {list.map((c) => <ClassCard key={c.slot_id} c={c} canBook={user.role === 'athlete'} onPick={setSlot} />)}
         </div>
       )}
-      {slot && <BookSlotModal slot={slot} onClose={() => setSlot(null)} onBooked={reload} />}
+      {slot && <BookSlotModal slot={slot} onClose={() => setSlot(null)} onBooked={reload} onQueue={reload} />}
     </Page>
   )
 }

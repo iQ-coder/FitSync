@@ -4,6 +4,7 @@ import { useApi, useInterval } from '../lib/hooks'
 import { usePrefs } from '../lib/prefs'
 import { Link } from '../lib/router'
 import BookingCard from '../components/BookingCard'
+import WaitingCard from '../components/WaitingCard'
 import { Button, Card, Empty, ErrorBox, Loader, Page, Tabs } from '../components/ui'
 
 export default function Bookings() {
@@ -48,6 +49,7 @@ export default function Bookings() {
     >
       <Tabs tabs={tabs} value={tab} onChange={setTab} />
       <ErrorBox message={error} onRetry={reload} />
+      {isAthlete && tab === 'upcoming' && <WaitingCard onBooked={reload} />}
       <Card>
         {loading && !data ? (
           <Loader />
