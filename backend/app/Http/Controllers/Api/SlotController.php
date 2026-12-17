@@ -145,7 +145,7 @@ class SlotController extends Controller
             if ($timeChanged) {
                 // Keep bookings in sync and tell the athletes.
                 foreach ($slot->bookings()->active()->with('athlete')->get() as $booking) {
-                    $booking->update(['scheduled_at' => $start, 'ends_at' => $end]);
+                    $booking->update(['scheduled_at' => $start, 'ends_at' => $end, 'reminded_day_at' => null, 'reminded_hour_at' => null]);
 
                     Notifier::send(
                         $booking->athlete?->user_id,

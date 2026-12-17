@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\URL;
 
 class Booking extends Model
 {
@@ -17,12 +18,15 @@ class Booking extends Model
         'athlete_id', 'slot_id', 'trainer_id', 'nutritionist_id', 'gym_id',
         'session_type', 'session_mode', 'scheduled_at', 'ends_at', 'price',
         'meeting_link', 'fallback_to_chat', 'started_at', 'status', 'cancel_reason',
+        'reminded_day_at', 'reminded_hour_at',
     ];
 
     protected $casts = [
         'scheduled_at' => 'datetime',
         'ends_at' => 'datetime',
         'started_at' => 'datetime',
+        'reminded_day_at' => 'datetime',
+        'reminded_hour_at' => 'datetime',
         'price' => 'decimal:2',
         'fallback_to_chat' => 'boolean',
     ];
@@ -99,6 +103,22 @@ class Booking extends Model
         };
     }
 
+    public function displayName(): string
+    {
+        return $this->slot?->title ? "{$this->slot->title} ({$this->providerName()})" : 'Session with '.$this->providerName();
+    }
+
+    /**
+     * Signed link to the calendar file, or null when there is nothing left to plan. It works without
+     * signing in, because the phone's calendar opens it outside the app.
+     */
+    public function calendarUrl(): ?string
+    {
+        return $this->status === 'confirmed' && $this->scheduled_at?->isFuture()
+            ? URL::temporarySignedRoute('bookings.calendar', $this->ends_at, ['id' => $this->booking_id], absolute: false)
+            : null;
+    }
+
     public function isAthlete(User $user): bool
     {
         return $this->athlete?->user_id === $user->id;
@@ -163,6 +183,7 @@ class Booking extends Model
                 'amount' => (float) $payment->amount,
                 'invoice_number' => $payment->invoice?->invoice_number,
             ] : null,
+            'calendar_url' => $this->calendarUrl(),
             'has_review' => $this->review()->exists(),
             'can_review' => $this->canBeReviewed(),
             'created_at' => $this->created_at?->toIso8601String(),

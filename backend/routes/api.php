@@ -51,6 +51,7 @@ Route::get('/nutritionists', [DirectoryController::class, 'nutritionists']);
 Route::get('/nutritionists/{id}', [DirectoryController::class, 'nutritionist'])->whereNumber('id');
 Route::get('/gyms', [DirectoryController::class, 'gyms']);
 Route::get('/gyms/nearby', [DirectoryController::class, 'nearbyGyms'])->middleware('throttle:30,1');
+Route::get('/bookings/{id}/calendar', [BookingController::class, 'calendar'])->whereNumber('id')->middleware('signed:relative')->name('bookings.calendar');
 Route::get('/gyms/{id}', [DirectoryController::class, 'gym'])->whereNumber('id');
 
 /*
