@@ -85,6 +85,7 @@ class PushNotificationTest extends TestCase
     {
         Http::fake(['*' => Http::response('', 201)]);
         Notifier::send($this->user, 'Before', 'Nobody was listening yet.');
+        PushKey::current();
         $this->travel(5)->seconds();
         $this->signIn($this->user);
         $this->putJson('/api/push/subscription', $this->browser())->assertOk();
@@ -94,6 +95,11 @@ class PushNotificationTest extends TestCase
 
         $this->artisan('push:send')->assertSuccessful();
         $this->artisan('push:send')->assertSuccessful();
+
+        $lock = fopen(storage_path('framework/push.lock'), 'c');
+        $this->assertTrue(flock($lock, LOCK_EX | LOCK_NB)); // free again
+        $this->artisan('push:send')->expectsOutput('Another sender is running.');
+        fclose($lock);
 
         Http::assertSentCount(1);
         Http::assertSent(fn (Request $r) => $r->url() === self::CHROME
@@ -106,6 +112,7 @@ class PushNotificationTest extends TestCase
     public function test_tries_again_when_the_internet_is_down_and_forgets_removed_browsers(): void
     {
         $this->signIn($this->user);
+        PushKey::current();
         $this->putJson('/api/push/subscription', $this->browser())->assertOk();
         Notifier::send($this->user, 'Hi', 'There');
 
@@ -127,6 +134,7 @@ class PushNotificationTest extends TestCase
     {
         $browser = $this->browser();
         $this->signIn($this->user);
+        PushKey::current();
         $this->putJson('/api/push/subscription', $browser)->assertOk();
 
         Http::fake(['*' => Http::response('', 201)]);
