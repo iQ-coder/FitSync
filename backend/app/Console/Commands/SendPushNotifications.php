@@ -14,6 +14,14 @@ class SendPushNotifications extends Command
 
     public function handle(): int
     {
+        // One sender at a time, or people get everything twice. The lock ends with the process.
+        $lock = fopen(storage_path('framework/push.lock'), 'c');
+        if (! $lock || ! flock($lock, LOCK_EX | LOCK_NB)) {
+            $this->info('Another sender is running.');
+
+            return self::SUCCESS;
+        }
+
         $end = time() + (int) $this->option('for');
         $sent = 0;
 
@@ -28,6 +36,7 @@ class SendPushNotifications extends Command
             }
         } while ($left > 0);
 
+        fclose($lock);
         $this->info("Sent {$sent} push notification(s).");
 
         return self::SUCCESS;

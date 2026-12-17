@@ -37,6 +37,10 @@ class PushSender
             return ['sent' => 0, 'retry' => false];
         }
 
+        // Never made here, and an unreadable key stops the command: the app makes a new one when it is opened.
+        $this->key = PushKey::findOrFail(1);
+        $this->key->private_key;
+
         $browsers = PushSubscription::whereIn('user_id', $waiting->pluck('user_id')->unique())->get();
         $requests = [];
         foreach ($waiting as $notification) {
@@ -63,13 +67,11 @@ class PushSender
     /** @return array{url: string, headers: array<string, string>, body: string}|null */
     private function request(UserNotification $notification, PushSubscription $browser): ?array
     {
-        $key = $this->key ??= PushKey::current();
-
         try {
             return [
                 'url' => $browser->endpoint,
                 'headers' => [
-                    'Authorization' => WebPush::authorization($browser->endpoint, $this->contact(), $key->public_key, $key->private_key),
+                    'Authorization' => WebPush::authorization($browser->endpoint, $this->contact(), $this->key->public_key, $this->key->private_key),
                     'Content-Encoding' => 'aes128gcm',
                     'TTL' => '86400', // a phone that is off gets it within a day
                     'Urgency' => 'high',
