@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\URL;
 
 class Booking extends Model
@@ -18,7 +19,7 @@ class Booking extends Model
         'athlete_id', 'slot_id', 'trainer_id', 'nutritionist_id', 'gym_id',
         'session_type', 'session_mode', 'scheduled_at', 'ends_at', 'price',
         'meeting_link', 'fallback_to_chat', 'started_at', 'status', 'cancel_reason',
-        'reminded_day_at', 'reminded_hour_at',
+        'reminded_day_at', 'reminded_hour_at', 'moved_at',
     ];
 
     protected $casts = [
@@ -27,6 +28,7 @@ class Booking extends Model
         'started_at' => 'datetime',
         'reminded_day_at' => 'datetime',
         'reminded_hour_at' => 'datetime',
+        'moved_at' => 'datetime',
         'price' => 'decimal:2',
         'fallback_to_chat' => 'boolean',
     ];
@@ -119,6 +121,28 @@ class Booking extends Model
             : null;
     }
 
+    public function freeCancelUntil(): Carbon
+    {
+        // The provider changed the time, so the athlete can still say no to the new one.
+        return $this->moved_at
+            ? $this->scheduled_at->copy()
+            : $this->scheduled_at->copy()->subHours(config('fitsync.cancellation.free_hours'));
+    }
+
+    /** What goes back to the card if the booking is cancelled now. Cash is settled between the two people. */
+    public function refundAmount(bool $byAthlete): float
+    {
+        $payment = $this->payment;
+
+        if ($payment?->status !== 'paid' || $payment->method !== 'card') {
+            return 0.0;
+        }
+
+        $percent = $byAthlete && now()->gt($this->freeCancelUntil()) ? config('fitsync.cancellation.late_refund_percent') : 100;
+
+        return round($payment->amount * $percent / 100, 2);
+    }
+
     public function isAthlete(User $user): bool
     {
         return $this->athlete?->user_id === $user->id;
@@ -181,8 +205,17 @@ class Booking extends Model
                 'method' => $payment->method,
                 'status' => $payment->status,
                 'amount' => (float) $payment->amount,
+                'refunded_amount' => (float) $payment->refunded_amount,
                 'invoice_number' => $payment->invoice?->invoice_number,
             ] : null,
+            // Only for a paid card booking that can still be cancelled.
+            'cancellation' => $payment && $payment->method === 'card' && $payment->status === 'paid' && $payment->amount > 0
+                && in_array($this->status, self::ACTIVE_STATUSES, true) && $this->scheduled_at->isFuture() ? [
+                    'free_until' => $this->freeCancelUntil()->toIso8601String(),
+                    'free_hours' => config('fitsync.cancellation.free_hours'),
+                    'refund_now' => $this->refundAmount(byAthlete: true),
+                    'moved' => $this->moved_at !== null,
+                ] : null,
             'calendar_url' => $this->calendarUrl(),
             'has_review' => $this->review()->exists(),
             'can_review' => $this->canBeReviewed(),

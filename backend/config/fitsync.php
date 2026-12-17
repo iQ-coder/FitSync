@@ -26,6 +26,12 @@ return [
         'max_file_kb' => 10240,
     ],
 
+    // Card payments, when the athlete cancels. If the provider cancels, everything goes back.
+    'cancellation' => [
+        'free_hours' => (int) env('FITSYNC_FREE_CANCEL_HOURS', 12),
+        'late_refund_percent' => (int) env('FITSYNC_LATE_REFUND_PERCENT', 50),
+    ],
+
     'check_in' => [
         // The member QR code rotates every N seconds (use case 4).
         'window_seconds' => 30,

@@ -111,6 +111,7 @@ const STATUS_TONES = {
   cancelled: 'gray',
   paid: 'green',
   refunded: 'blue',
+  partially_refunded: 'yellow',
   failed: 'red',
   active: 'green',
   expired: 'gray',

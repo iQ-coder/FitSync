@@ -122,10 +122,9 @@ class DashboardController extends Controller
                 ->whereIn('status', ['confirmed', 'completed'])
                 ->where('scheduled_at', '>=', $monthStart)
                 ->count(),
-            'earnings_this_month' => (float) Payment::where('status', 'paid')
+            'earnings_this_month' => Payment::earnedSum(Payment::query()
                 ->where('payment_date', '>=', $monthStart)
-                ->whereIn('booking_id', Booking::forProvider($user)->select('booking_id'))
-                ->sum('amount'),
+                ->whereIn('booking_id', Booking::forProvider($user)->select('booking_id'))),
             'rating' => $profile->averageRating(),
             'reviews_count' => $profile->reviews()->count(),
             'active_plans' => $isTrainer
@@ -147,12 +146,11 @@ class DashboardController extends Controller
             'check_ins_today' => GymAttendance::whereIn('gym_id', $gymIds)->where('check_in_time', '>=', $dayStart->utc())->count(),
             'pending_requests' => Booking::forProvider($user)->where('status', 'pending')->count(),
             'pending_membership_payments' => GymMembership::whereIn('gym_id', $gymIds)->where('status', 'pending')->count(),
-            'revenue_this_month' => (float) Payment::where('status', 'paid')
+            'revenue_this_month' => Payment::earnedSum(Payment::query()
                 ->where('payment_date', '>=', $monthStart->utc())
                 ->where(fn ($q) => $q
                     ->whereIn('membership_id', GymMembership::whereIn('gym_id', $gymIds)->select('membership_id'))
-                    ->orWhereIn('booking_id', Booking::whereIn('gym_id', $gymIds)->select('booking_id')))
-                ->sum('amount'),
+                    ->orWhereIn('booking_id', Booking::whereIn('gym_id', $gymIds)->select('booking_id')))),
             'equipment_attention' => \App\Models\Equipment::whereIn('gym_id', $gymIds)->where('status', '!=', 'operational')->count(),
             'upcoming_bookings' => $this->upcoming(Booking::forProvider($user)),
         ];

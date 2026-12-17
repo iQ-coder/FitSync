@@ -486,16 +486,16 @@ class GymOwnerController extends Controller
             }
         }
 
-        $payments = Payment::where('status', 'paid')
+        $payments = Payment::earned()
             ->where('payment_date', '>=', $start->utc())
             ->where('payment_date', '<', $end->utc())
             ->where(fn ($q) => $q
                 ->whereIn('membership_id', $gym->memberships()->select('membership_id'))
                 ->orWhereIn('booking_id', $gym->bookings()->select('booking_id')))
-            ->get(['amount', 'membership_id', 'booking_id']);
+            ->get(['amount', 'refunded_amount', 'status', 'membership_id', 'booking_id']);
 
-        $membershipRevenue = (float) $payments->whereNotNull('membership_id')->sum('amount');
-        $sessionRevenue = (float) $payments->whereNotNull('booking_id')->sum('amount');
+        $membershipRevenue = $payments->whereNotNull('membership_id')->sum(fn (Payment $p) => $p->keptAmount());
+        $sessionRevenue = $payments->whereNotNull('booking_id')->sum(fn (Payment $p) => $p->keptAmount());
 
         return response()->json([
             'gym_id' => $gym->gym_id,

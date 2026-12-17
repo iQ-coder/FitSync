@@ -120,7 +120,11 @@ class BookingController extends Controller
 
     public function cancel(Request $request, string $id): JsonResponse
     {
-        $data = $request->validate(['reason' => ['sometimes', 'nullable', 'string', 'max:255']]);
+        $data = $request->validate([
+            'reason' => ['sometimes', 'nullable', 'string', 'max:255'],
+            // The refund the athlete saw on the screen.
+            'expected_refund' => ['sometimes', 'nullable', 'numeric', 'min:0'],
+        ]);
         $booking = Booking::with(self::RELATIONS)->findOrFail($id);
         $user = $request->user();
 
@@ -134,10 +138,20 @@ class BookingController extends Controller
             return response()->json(['message' => 'A session that already started cannot be cancelled.'], 409);
         }
 
+        // The free period ended while the page was open: nobody should lose money without seeing it first.
+        if (isset($data['expected_refund']) && $booking->refundAmount($booking->isAthlete($user)) < (float) $data['expected_refund']) {
+            return response()->json(['message' => 'Free cancellation has just ended. Check the new refund and try again.'], 409);
+        }
+
         $booking = $this->bookings->cancel($booking, $user, $data['reason'] ?? null);
+        $payment = $booking->payment;
 
         return response()->json([
-            'message' => 'Booking cancelled.',
+            'message' => match (true) {
+                $payment?->status === 'partially_refunded' => 'Booking cancelled. Part of the payment is refunded.',
+                $payment?->status === 'refunded' && $payment->amount > 0 => 'Booking cancelled. The payment is refunded.',
+                default => 'Booking cancelled.',
+            },
             'data' => $booking->fresh(self::RELATIONS)->toApiArray(),
         ]);
     }

@@ -130,7 +130,7 @@ class AdminController extends Controller
             'pending_deletions' => AccountDeletionRequest::where('status', 'pending')->count(),
             'active_gyms' => Gym::where('is_active', true)->count(),
             'bookings_this_month' => Booking::where('created_at', '>=', now()->startOfMonth())->count(),
-            'revenue_this_month' => (float) Payment::where('status', 'paid')->where('payment_date', '>=', now()->startOfMonth())->sum('amount'),
+            'revenue_this_month' => Payment::earnedSum(Payment::where('payment_date', '>=', now()->startOfMonth())),
             'scans_this_month' => SupplementScan::where('scan_date', '>=', now()->startOfMonth())->count(),
             'suspicious_scans_this_month' => SupplementScan::where('scan_date', '>=', now()->startOfMonth())
                 ->whereIn('verification_result', ['unknown', 'expired', 'unverified_distributor', 'already_claimed', 'checks_failed'])->count(),

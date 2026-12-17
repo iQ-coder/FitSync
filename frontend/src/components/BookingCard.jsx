@@ -27,6 +27,15 @@ export default function BookingCard({ booking, onChange, compact }) {
   const started = new Date(b.scheduled_at) <= new Date()
   const ended = new Date(b.ends_at) < new Date()
 
+  const cancelNote = () => {
+    const c = b.cancellation
+    if (!c) return null
+    const amount = money(b.payment.amount)
+    if (!isAthlete) return t('The athlete gets the full {amount} back.', { amount })
+    if (c.refund_now >= b.payment.amount) return t('You get the full {amount} back.', { amount })
+    return t('This session starts in less than {hours} hours, so you get {refund} back out of {amount}.', { hours: c.free_hours, refund: money(c.refund_now), amount })
+  }
+
   const act = async (key, fn, success) => {
     setBusy(key)
     try {
@@ -36,6 +45,7 @@ export default function BookingCard({ booking, onChange, compact }) {
       return res
     } catch (e) {
       toast(t(errorMessage(e)), 'error')
+      if (e.response?.status === 409) onChange?.() // the booking changed meanwhile
       return null
     } finally {
       setBusy(null)
@@ -88,6 +98,16 @@ export default function BookingCard({ booking, onChange, compact }) {
                   {t(b.payment.method === 'card' ? 'Card' : 'Pay on arrival')} · <StatusBadge status={b.payment.status} />
                 </>
               )}
+            </span>
+          )}
+          {!compact && b.payment?.refunded_amount > 0 && <span>{t('Refunded: {amount}', { amount: money(b.payment.refunded_amount) })}</span>}
+          {!compact && isAthlete && b.cancellation && (
+            <span>
+              {b.cancellation.moved
+                ? t('The time was changed, so you can cancel for free.')
+                : b.cancellation.refund_now >= b.payment.amount
+                  ? t('Free cancellation until {time}', { time: dateTime(b.cancellation.free_until) })
+                  : t('If you cancel now you get {amount} back', { amount: money(b.cancellation.refund_now) })}
             </span>
           )}
           {active && b.room && <span>{t('Room')}: {b.room}</span>}
@@ -195,12 +215,14 @@ export default function BookingCard({ booking, onChange, compact }) {
         title={t('Cancel booking')}
         label={t('Reason (optional)')}
         confirm={t('Cancel booking')}
-        note={isAthlete && b.payment?.method === 'card' && b.payment?.status === 'paid' ? t('Your card payment will be refunded.') : null}
+        note={cancelNote()}
         busy={busy === 'cancel'}
         onClose={() => setCancelOpen(false)}
         onConfirm={async (reason) => {
-          const res = await act('cancel', () => api.post(`/bookings/${b.booking_id}/cancel`, { reason: reason || null }), 'Booking cancelled.')
-          if (res) setCancelOpen(false)
+          const res = await act('cancel', () => api.post(`/bookings/${b.booking_id}/cancel`, { reason: reason || null, expected_refund: isAthlete ? b.cancellation?.refund_now : undefined }))
+          if (!res) return
+          toast(t(res.data.message))
+          setCancelOpen(false)
         }}
       />
     </div>

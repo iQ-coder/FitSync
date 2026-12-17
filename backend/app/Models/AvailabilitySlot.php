@@ -151,6 +151,11 @@ class AvailabilitySlot extends Model
             'seats_left' => $this->seatsLeft(),
             'price' => $this->effectivePrice(),
             'status' => $this->status,
+            'cancellation' => [
+                'free_until' => $this->start_time?->copy()->subHours(config('fitsync.cancellation.free_hours'))->toIso8601String(),
+                'free_hours' => config('fitsync.cancellation.free_hours'),
+                'late_refund_percent' => config('fitsync.cancellation.late_refund_percent'),
+            ],
             'title' => $this->title,
             'class_type' => $this->class_type,
             'level' => $this->level,

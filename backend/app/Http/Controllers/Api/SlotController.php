@@ -145,12 +145,12 @@ class SlotController extends Controller
             if ($timeChanged) {
                 // Keep bookings in sync and tell the athletes.
                 foreach ($slot->bookings()->active()->with('athlete')->get() as $booking) {
-                    $booking->update(['scheduled_at' => $start, 'ends_at' => $end, 'reminded_day_at' => null, 'reminded_hour_at' => null]);
+                    $booking->update(['scheduled_at' => $start, 'ends_at' => $end, 'reminded_day_at' => null, 'reminded_hour_at' => null, 'moved_at' => now()]);
 
                     Notifier::send(
                         $booking->athlete?->user_id,
                         'Session rescheduled',
-                        "{$slot->providerName()} moved your session to ".$start->timezone(config('fitsync.timezone'))->format('D d M, H:i').'.',
+                        "{$slot->providerName()} moved your session to ".$start->timezone(config('fitsync.timezone'))->format('D d M, H:i').'. If it does not suit you, you can cancel for free.',
                         'booking',
                         '/bookings'
                     );
