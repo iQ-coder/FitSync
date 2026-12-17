@@ -1699,6 +1699,21 @@ const ar = {
   'Accepted. This nutritionist can now see your health data and meals.': 'تم القبول. يمكن لأخصائي التغذية الآن رؤية بياناتك الصحية ووجباتك.',
   'This nutritionist can no longer see your health data and meals.': 'لم يعد بإمكان أخصائي التغذية رؤية بياناتك الصحية ووجباتك.',
   'Booking shares your profile, email, health notes, weight and logged meals with this nutritionist. You can stop this in Settings.': 'عند الحجز تُشارك ملفك وبريدك الإلكتروني وملاحظاتك الصحية ووزنك ووجباتك المسجّلة مع أخصائي التغذية هذا. يمكنك إيقاف ذلك من الإعدادات.',
+  'Partially refunded': 'مُسترد جزئيًا',
+  'The athlete gets the full {amount} back.': 'يسترد الرياضي المبلغ كاملًا: {amount}.',
+  'You get the full {amount} back.': 'ستسترد المبلغ كاملًا: {amount}.',
+  'This session starts in less than {hours} hours, so you get {refund} back out of {amount}.': 'تبدأ هذه الجلسة خلال أقل من {hours} ساعة، لذا ستسترد {refund} من أصل {amount}.',
+  'Refunded: {amount}': 'المبلغ المُسترد: {amount}',
+  'The time was changed, so you can cancel for free.': 'تغيّر الموعد، لذا يمكنك الإلغاء مجانًا.',
+  'Free cancellation until {time}': 'الإلغاء مجاني حتى {time}',
+  'If you cancel now you get {amount} back': 'إذا ألغيت الآن فستسترد {amount}',
+  'Free cancellation until {time}. After that you get {percent}% back.': 'الإلغاء مجاني حتى {time}. بعد ذلك تسترد {percent}% من المبلغ.',
+  'This session starts in less than {hours} hours. If you cancel, you get {percent}% back.': 'تبدأ هذه الجلسة خلال أقل من {hours} ساعة. إذا ألغيت فستسترد {percent}% من المبلغ.',
+  'Paid after refund': 'المدفوع بعد الاسترداد',
+  'Booking cancelled. Part of the payment is refunded.': 'تم إلغاء الحجز واسترداد جزء من المبلغ.',
+  'Booking cancelled. The payment is refunded.': 'تم إلغاء الحجز واسترداد المبلغ.',
+  'Free cancellation has just ended. Check the new refund and try again.': 'انتهت فترة الإلغاء المجاني للتو. راجع مبلغ الاسترداد الجديد وحاول مجددًا.',
+  'This slot has bookings. Changing the time notifies the athletes, and they can then cancel for free.': 'على هذا الموعد حجوزات. تغيير الوقت يُشعر الرياضيين ويتيح لهم الإلغاء مجانًا.',
 }
 
 export default ar

@@ -83,10 +83,10 @@ class PaymentGateway
         ];
     }
 
-    /** Refunds are always accepted by the sandbox. */
-    public function refund(?string $transactionId): bool
+    /** Full or partial refund. Always accepted by the sandbox. */
+    public function refund(?string $transactionId, float $amount): bool
     {
-        return $transactionId !== null;
+        return $transactionId !== null && $amount > 0;
     }
 
     private function luhn(string $number): bool

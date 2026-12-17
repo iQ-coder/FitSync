@@ -51,6 +51,18 @@ function InvoiceModal({ invoice, onClose }) {
                 <strong>{money(invoice.amount)}</strong>
               </td>
             </tr>
+            {invoice.refunded_amount > 0 && (
+              <>
+                <tr>
+                  <td>{t('Refunded')}</td>
+                  <td className="end">{money(invoice.refunded_amount)}</td>
+                </tr>
+                <tr>
+                  <td><strong>{t('Paid after refund')}</strong></td>
+                  <td className="end"><strong>{money(invoice.amount - invoice.refunded_amount)}</strong></td>
+                </tr>
+              </>
+            )}
           </tbody>
         </table>
         <p className="muted small">
@@ -110,7 +122,10 @@ export default function Payments() {
                     <td>{date(p.payment_date || p.created_at)}</td>
                     <td>{p.description}</td>
                     <td>{p.method === 'card' ? `${p.card_brand || t('Card')} •••• ${p.card_last4 || ''}` : t('Cash')}</td>
-                    <td>{money(p.amount)}</td>
+                    <td>
+                      {money(p.amount)}
+                      {p.status === 'partially_refunded' && <div className="muted small">{t('Refunded: {amount}', { amount: money(p.refunded_amount) })}</div>}
+                    </td>
                     <td>
                       <StatusBadge status={p.status} />
                     </td>

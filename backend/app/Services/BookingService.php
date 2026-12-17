@@ -165,14 +165,18 @@ class BookingService
         });
     }
 
-    /** Athlete or provider cancels a pending/confirmed booking. Paid card payments are refunded. */
+    /**
+     * Athlete or provider cancels a pending/confirmed booking. A paid card payment goes back in full,
+     * or in part when the athlete cancels late (config fitsync.cancellation).
+     */
     public function cancel(Booking $booking, User $by, ?string $reason = null): Booking
     {
         return DB::transaction(function () use ($booking, $by, $reason) {
             $booking = Booking::whereKey($booking->booking_id)->lockForUpdate()->firstOrFail();
 
+            $byAthlete = $booking->isAthlete($by);
             $this->releaseSeat($booking);
-            $this->settlePaymentOnCancel($booking);
+            $this->settlePaymentOnCancel($booking, $byAthlete);
 
             $booking->update([
                 'status' => 'cancelled',
@@ -180,12 +184,12 @@ class BookingService
             ]);
 
             $when = $booking->scheduled_at->timezone(config('fitsync.timezone'))->format('D d M, H:i');
-            $other = $booking->isAthlete($by) ? $booking->providerUser() : $booking->athlete?->user;
+            $other = $byAthlete ? $booking->providerUser() : $booking->athlete?->user;
 
             Notifier::send(
                 $other,
                 'Booking cancelled',
-                "The session on {$when} was cancelled by {$by->name}".($reason ? ": {$reason}" : '.'),
+                "The session on {$when} was cancelled by {$by->name}".($reason ? ": {$reason}" : '.').$this->refundNote($booking->payment, $byAthlete),
                 'booking',
                 '/bookings'
             );
@@ -218,7 +222,7 @@ class BookingService
             $booking = Booking::whereKey($booking->booking_id)->lockForUpdate()->firstOrFail();
 
             $this->releaseSeat($booking);
-            $this->settlePaymentOnCancel($booking);
+            $this->settlePaymentOnCancel($booking, byAthlete: false);
 
             $booking->update(['status' => 'rejected', 'cancel_reason' => $reason]);
 
@@ -323,7 +327,19 @@ class BookingService
         $this->waiting->release(AvailabilitySlot::whereKey($booking->slot_id)->lockForUpdate()->firstOrFail());
     }
 
-    private function settlePaymentOnCancel(Booking $booking): void
+    /** What the other person should know about the money. */
+    private function refundNote(?Payment $payment, bool $byAthlete): string
+    {
+        $money = fn (float $amount) => number_format($amount).' '.config('fitsync.currency');
+
+        return match (true) {
+            $byAthlete && $payment?->status === 'partially_refunded' => " It was a late cancellation, so you keep {$money($payment->keptAmount())}.",
+            ! $byAthlete && $payment?->status === 'refunded' && $payment->amount > 0 => " You get the full {$money((float) $payment->amount)} back.",
+            default => '',
+        };
+    }
+
+    private function settlePaymentOnCancel(Booking $booking, bool $byAthlete): void
     {
         $payment = $booking->payment;
 
@@ -332,8 +348,17 @@ class BookingService
         }
 
         if ($payment->status === 'paid' && $payment->method === 'card') {
-            $this->gateway->refund($payment->transaction_id);
-            $payment->update(['status' => 'refunded']);
+            $refund = $booking->refundAmount($byAthlete);
+            if ($refund > 0) {
+                $this->gateway->refund($payment->transaction_id, $refund);
+            }
+
+            // With nothing to give back (a 0% rule) the payment simply stays paid.
+            if ($refund >= (float) $payment->amount) {
+                $payment->update(['status' => 'refunded', 'refunded_amount' => $refund]);
+            } elseif ($refund > 0) {
+                $payment->update(['status' => 'partially_refunded', 'refunded_amount' => $refund]);
+            }
         } elseif ($payment->status === 'pending') {
             $payment->update(['status' => 'cancelled']);
         }

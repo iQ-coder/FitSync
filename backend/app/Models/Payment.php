@@ -2,21 +2,24 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\DB;
 
 class Payment extends Model
 {
     protected $primaryKey = 'payment_id';
 
     protected $fillable = [
-        'athlete_id', 'booking_id', 'membership_id', 'confirmed_by_user_id', 'amount', 'method',
+        'athlete_id', 'booking_id', 'membership_id', 'confirmed_by_user_id', 'amount', 'refunded_amount', 'method',
         'status', 'transaction_id', 'card_last4', 'card_brand', 'payment_date', 'confirmed_at',
     ];
 
     protected $casts = [
         'amount' => 'decimal:2',
+        'refunded_amount' => 'decimal:2',
         'payment_date' => 'datetime',
         'confirmed_at' => 'datetime',
     ];
@@ -39,6 +42,24 @@ class Payment extends Model
     public function invoice(): HasOne
     {
         return $this->hasOne(Invoice::class, 'payment_id', 'payment_id');
+    }
+
+    /** Payments where the provider received money and kept at least a part of it. */
+    public function scopeEarned(Builder $query): Builder
+    {
+        return $query->whereIn('status', ['paid', 'partially_refunded']);
+    }
+
+    /** What the provider keeps of the payments in the query. */
+    public static function earnedSum(Builder $query): float
+    {
+        return round((float) $query->earned()->sum(DB::raw('amount - refunded_amount')), 2);
+    }
+
+    /** The same for one payment. */
+    public function keptAmount(): float
+    {
+        return in_array($this->status, ['paid', 'partially_refunded'], true) ? round($this->amount - $this->refunded_amount, 2) : 0.0;
     }
 
     public function description(): string
@@ -67,6 +88,7 @@ class Payment extends Model
             'membership_id' => $this->membership_id,
             'description' => $this->description(),
             'amount' => (float) $this->amount,
+            'refunded_amount' => (float) $this->refunded_amount,
             'currency' => config('fitsync.currency'),
             'method' => $this->method,
             'status' => $this->status,

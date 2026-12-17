@@ -25,6 +25,7 @@ FitSync is a fitness platform built as a junior project at Al-Sham Private Unive
   - **Gyms near me:** a map of real gyms around the user (or around a chosen Syrian city), from OpenStreetMap, together with the FitSync gyms that can be booked online.
   - Time slots and booking with an online card or cash payment.
   - **Classes:** gyms and trainers publish group classes (name, type, level, coach, room, what to bring), and athletes see them on a weekly timetable.
+  - Cancellation rule for card payments: free until 12 hours before the session, half back after that. The athlete gets everything back when the provider cancels or has moved the session.
   - Two sessions at the same time cannot be booked. Athletes get a reminder the day before and one hour before, and can add a session to their phone's calendar.
   - When a slot is full, FitSync suggests other slots, and athletes can join a waiting list. A free seat is held for the first in line for up to 2 hours, then goes to the next.
   - Online sessions take place in Jitsi video rooms, with chat as a fallback.
@@ -91,6 +92,8 @@ FitSync settings in `.env`:
 | `FITSYNC_OTP_EXPOSE` | `false` | **Development only.** Returns the OTP code in the API response, so the demo runs without a mail server. It only works when `APP_ENV` is `local`. `.env.example` turns it on for the demo. |
 | `FITSYNC_PASSWORD_MAX_AGE_DAYS` | `180` | Password expiry |
 | `FITSYNC_VIDEO_BASE_URL` | `https://meet.jit.si` | Video room host |
+| `FITSYNC_FREE_CANCEL_HOURS` | `12` | Until how many hours before a session an athlete can cancel for free |
+| `FITSYNC_LATE_REFUND_PERCENT` | `50` | How much of a card payment goes back after that |
 | `FITSYNC_NOMINATIM_URL` | `https://nominatim.openstreetmap.org/search` | Main source for "Gyms near me" |
 | `FITSYNC_OVERPASS_URLS` | two public Overpass servers | Backup sources, comma-separated, tried in order |
 
@@ -130,7 +133,7 @@ On a phone, use **Settings > Install the app** to put FitSync on the home screen
 
 ```bash
 cd backend
-php artisan test              # 136 feature tests, in-memory SQLite
+php artisan test              # 141 feature tests, in-memory SQLite
 ```
 
 ## Demo data

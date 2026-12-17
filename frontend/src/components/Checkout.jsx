@@ -186,6 +186,13 @@ export function BookSlotModal({ slot, providerName, onClose, onBooked, onQueue }
               : t('This session is full. Join the waiting list: when a seat becomes free, we hold it for you and send you a notification. You pay only when you book it.')}
           </Alert>
         )}
+        {!waitOnly && method === 'card' && current.price > 0 && current.cancellation && (
+          <p className="muted small m0">
+            {new Date(current.cancellation.free_until) > new Date()
+              ? t('Free cancellation until {time}. After that you get {percent}% back.', { time: dateTime(current.cancellation.free_until), percent: current.cancellation.late_refund_percent })
+              : t('This session starts in less than {hours} hours. If you cancel, you get {percent}% back.', { hours: current.cancellation.free_hours, percent: current.cancellation.late_refund_percent })}
+          </p>
+        )}
         {!waitOnly && <PaymentFields method={method} setMethod={setMethod} card={card} setCard={setCard} />}
         {error && (
           <Alert tone="error">

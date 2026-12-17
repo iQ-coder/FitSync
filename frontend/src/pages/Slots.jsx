@@ -190,7 +190,7 @@ function SlotForm({ slot, gyms, onClose, onSaved }) {
             </Select>
           </Field>
         )}
-        {slot?.booked_count > 0 && <Alert tone="warning">{t('This slot has bookings. Changing the time notifies the athletes.')}</Alert>}
+        {slot?.booked_count > 0 && <Alert tone="warning">{t('This slot has bookings. Changing the time notifies the athletes, and they can then cancel for free.')}</Alert>}
       </div>
     </Modal>
   )

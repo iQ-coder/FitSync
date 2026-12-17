@@ -21,7 +21,7 @@ class PaymentController extends Controller
 
         return response()->json([
             'data' => $payments->map(fn (Payment $p) => $p->toApiArray())->values(),
-            'total_paid' => (float) $payments->where('status', 'paid')->sum('amount'),
+            'total_paid' => round($payments->sum(fn (Payment $p) => $p->keptAmount()), 2),
             'currency' => config('fitsync.currency'),
         ]);
     }
@@ -43,6 +43,7 @@ class PaymentController extends Controller
             'billed_to' => ['name' => $user->name, 'email' => $user->email],
             'description' => $payment->description(),
             'amount' => (float) $payment->invoice->amount,
+            'refunded_amount' => (float) $payment->refunded_amount,
             'currency' => config('fitsync.currency'),
             'method' => $payment->method,
             'card_last4' => $payment->card_last4,
