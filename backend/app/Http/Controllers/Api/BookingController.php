@@ -88,6 +88,14 @@ class BookingController extends Controller
                 'message' => $result['message'],
                 'alternatives' => $result['alternatives'],
             ], 409),
+            'clash' => response()->json([
+                'message' => $result['message'],
+                'clash' => [
+                    'provider_name' => $result['clash']->providerName(),
+                    'scheduled_at' => $result['clash']->scheduled_at->toIso8601String(),
+                    'ends_at' => $result['clash']->ends_at->toIso8601String(),
+                ],
+            ], 409),
             'payment_failed' => response()->json(['message' => $result['message']], 402),
             'duplicate' => response()->json(['message' => $result['message']], 409),
             default => response()->json(['message' => $result['message']], 410),

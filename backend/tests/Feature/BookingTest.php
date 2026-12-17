@@ -116,6 +116,25 @@ class BookingTest extends TestCase
         $this->postJson('/api/bookings', ['slot_id' => $hidden->slot_id, 'payment_method' => 'cash'])->assertStatus(410);
     }
 
+    public function test_two_sessions_at_the_same_time_are_refused(): void
+    {
+        $at = fn (int $h, int $m = 0) => now()->addDays(2)->setTime($h, $m);
+        [$trainer, $first] = $this->trainerSlot(['start_time' => $at(10), 'end_time' => $at(11)]);
+        [, $overlap] = $this->trainerSlot(['start_time' => $at(10, 30), 'end_time' => $at(11, 30)]);
+        [, $after] = $this->trainerSlot(['start_time' => $at(11), 'end_time' => $at(12)]);
+
+        Sanctum::actingAs($this->makeAthleteUser());
+        $id = $this->postJson('/api/bookings', ['slot_id' => $first->slot_id, 'payment_method' => 'cash'])->assertCreated()->json('data.booking_id');
+        $this->postJson('/api/bookings', ['slot_id' => $overlap->slot_id, 'payment_method' => 'card', 'card' => $this->card()])
+            ->assertStatus(409)->assertJsonPath('clash.provider_name', $trainer->name);
+        $this->assertSame(1, Payment::count()); // the card was not charged
+        $this->postJson('/api/bookings', ['slot_id' => $after->slot_id, 'payment_method' => 'cash'])->assertCreated(); // back to back
+
+        $this->postJson("/api/bookings/{$id}/cancel")->assertOk();
+        $this->postJson("/api/bookings/{$id}/cancel")->assertStatus(409);
+        $this->postJson('/api/bookings', ['slot_id' => $overlap->slot_id, 'payment_method' => 'cash'])->assertStatus(409); // still clashes with the 11:00 one
+    }
+
     public function test_cash_booking_waits_for_provider_then_is_paid(): void
     {
         [$trainer, $slot] = $this->trainerSlot();

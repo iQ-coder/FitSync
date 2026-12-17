@@ -97,6 +97,7 @@ export function BookSlotModal({ slot, providerName, onClose, onBooked }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [alternatives, setAlternatives] = useState(null)
+  const [clash, setClash] = useState(null)
   const [current, setCurrent] = useState(slot)
 
   if (!slot) return null
@@ -105,6 +106,7 @@ export function BookSlotModal({ slot, providerName, onClose, onBooked }) {
     setBusy(true)
     setError(null)
     try {
+      setClash(null)
       const res = await api.post('/bookings', {
         slot_id: current.slot_id,
         payment_method: method,
@@ -118,6 +120,7 @@ export function BookSlotModal({ slot, providerName, onClose, onBooked }) {
       if (e.response?.status === 409 && e.response.data.alternatives) {
         setAlternatives(e.response.data.alternatives)
       }
+      setClash(e.response?.data?.clash || null)
       setError(errorMessage(e))
     } finally {
       setBusy(false)
@@ -147,7 +150,16 @@ export function BookSlotModal({ slot, providerName, onClose, onBooked }) {
         </div>
         {current.trainer_id && <p className="muted small m0">{t('Booking shares your profile, email, health notes, weight, measurements and workouts with this trainer. You can stop this in Settings.')}</p>}
         <PaymentFields method={method} setMethod={setMethod} card={card} setCard={setCard} />
-        {error && <Alert tone="error">{t(error)}</Alert>}
+        {error && (
+          <Alert tone="error">
+            {t(error)}
+            {clash && (
+              <div>
+                <strong>{clash.provider_name}</strong> · {dateTime(clash.scheduled_at)} – {time(clash.ends_at)}
+              </div>
+            )}
+          </Alert>
+        )}
         {alternatives && (
           <div className="stack">
             <strong>{t('Other available sessions')}</strong>
