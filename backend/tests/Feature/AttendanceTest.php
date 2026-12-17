@@ -66,7 +66,7 @@ class AttendanceTest extends TestCase
         $this->mark($first, false)->assertOk();
         $this->assertSame(1, $this->told($a, 'Session marked as missed'));
         $this->postJson("/api/slots/{$slot->slot_id}/attendance/all")->assertOk(); // only the rest
-        $list = $this->getJson('/api/attendance')->assertOk()->assertJsonPath('sessions.0.to_mark', 0);
+        $list = $this->getJson('/api/session-attendance')->assertOk()->assertJsonPath('sessions.0.to_mark', 0);
         $this->assertSame([[0, 1], [1, 0]], array_map(fn ($p) => [$p['came'], $p['missed']], $list->json('people')));
         $this->assertSame('completed', Booking::find($second)->status);
         $this->assertSame(1, $this->told($b, 'How was your session?'));
@@ -131,7 +131,7 @@ class AttendanceTest extends TestCase
         Sanctum::actingAs($this->makeTrainer());
         $this->mark($id, true)->assertNotFound();
         $this->postJson("/api/slots/{$slot->slot_id}/attendance/all")->assertNotFound();
-        $this->getJson('/api/attendance')->assertJsonCount(0, 'sessions')->assertJsonCount(0, 'people');
+        $this->getJson('/api/session-attendance')->assertJsonCount(0, 'sessions')->assertJsonCount(0, 'people');
     }
 
     public function test_coach_of_a_gym_class_can_mark_it(): void
@@ -143,10 +143,10 @@ class AttendanceTest extends TestCase
         $this->travelTo($slot->end_time->addMinute());
 
         Sanctum::actingAs($this->trainer);
-        $this->getJson('/api/attendance')->assertJsonPath('sessions.0.title', 'Yoga');
+        $this->getJson('/api/session-attendance')->assertJsonPath('sessions.0.title', 'Yoga');
         $this->mark($id, false)->assertOk();
         Sanctum::actingAs($owner);
-        $this->getJson('/api/attendance')->assertJsonPath('people.0.missed', 1);
+        $this->getJson('/api/session-attendance')->assertJsonPath('people.0.missed', 1);
     }
 
     public function test_gym_check_in_marks_the_booked_session(): void

@@ -11,7 +11,7 @@ const TYPES = { training: 'Training session', consultation: 'Consultation', gym_
 export default function Attendance() {
   const { t, dateTime, time } = usePrefs()
   const { toast } = useNotify()
-  const { data, loading, error, reload } = useApi('/attendance')
+  const { data, loading, error, reload } = useApi('/session-attendance')
   const [busy, setBusy] = useState(null)
   const sessions = data?.sessions || []
   const people = data?.people || []
