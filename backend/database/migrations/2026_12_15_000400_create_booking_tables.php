@@ -160,6 +160,7 @@ return new class extends Migration
             $table->unsignedBigInteger('athlete_id');
             $table->unsignedBigInteger('nutritionist_id');
             $table->date('start_date');
+            // pending | active | declined | ended
             $table->string('status', 20)->default('active');
             $table->text('notes')->nullable();
             $table->timestamps();

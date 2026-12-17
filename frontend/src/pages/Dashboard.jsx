@@ -3,7 +3,7 @@ import { useApi } from '../lib/hooks'
 import { usePrefs } from '../lib/prefs'
 import { Link } from '../lib/router'
 import BookingCard from '../components/BookingCard'
-import TrainerAccess from '../components/TrainerAccess'
+import DataAccess from '../components/DataAccess'
 import WeeklyGoal from '../components/WeeklyGoal'
 import { Alert, Button, Card, Empty, ErrorBox, Grid, Loader, Page, Progress, Stat, StatusBadge } from '../components/ui'
 
@@ -39,7 +39,8 @@ function AthleteHome({ d, reload }) {
           <Link to="/settings" className="link-btn">{t('Complete profile')}</Link>
         </Alert>
       )}
-      <TrainerAccess requestsOnly />
+      <DataAccess kind="trainers" requestsOnly />
+      <DataAccess kind="nutritionists" requestsOnly />
       <Grid cols={4}>
         <Stat
           label={t("Today's workout")}

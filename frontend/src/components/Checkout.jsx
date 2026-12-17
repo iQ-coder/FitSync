@@ -176,6 +176,7 @@ export function BookSlotModal({ slot, providerName, onClose, onBooked, onQueue }
           {current.what_to_bring && <span>{t('Bring')}: {current.what_to_bring}</span>}
         </div>
         {current.trainer_id && <p className="muted small m0">{t('Booking shares your profile, email, health notes, weight, measurements and workouts with this trainer. You can stop this in Settings.')}</p>}
+        {current.nutritionist_id && <p className="muted small m0">{t('Booking shares your profile, email, health notes, weight and logged meals with this nutritionist. You can stop this in Settings.')}</p>}
         {held && <Alert tone="success">{t('This seat is held for you until {time}.', { time: time(entry.offer_expires_at) })}</Alert>}
         {waitOnly && !queue.data && (queue.error ? <Alert tone="error">{t(queue.error)}</Alert> : <Loader />)}
         {waitOnly && queue.data && (

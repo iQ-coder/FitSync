@@ -8,7 +8,7 @@ import { Link, navigate, useLocation } from '../lib/router'
 import BarChart from '../components/BarChart'
 import LineChart from '../components/LineChart'
 import { PlanView } from './Nutrition'
-import { AddClientModal, GOALS, HealthCard } from './Trainer'
+import { AddClientModal, GOALS, HealthCard, PendingRequests } from './Trainer'
 import { Alert, Avatar, Button, Card, Empty, ErrorBox, Field, Input, Loader, Modal, Page, Select, Textarea } from '../components/ui'
 
 export function Clients() {
@@ -31,7 +31,7 @@ export function Clients() {
         {loading && !data ? (
           <Loader />
         ) : list.length === 0 ? (
-          <Empty icon="♙" title={t('No clients yet')} text={t('Athletes appear here after they book a consultation with you.')} />
+          <Empty icon="♙" title={t('No clients yet')} text={t('Athletes appear here after they book a consultation with you or accept your request.')} />
         ) : (
           <div className="table-wrap">
             <table className="table">
@@ -62,6 +62,7 @@ export function Clients() {
           </div>
         )}
       </Card>
+      <PendingRequests requests={data?.requests} text={t('You can see their health data and meals once they accept.')} />
       <AddClientModal open={adding} onClose={() => setAdding(false)} url="/nutritionist/clients" title={t('Add client')} onAdded={reload} />
     </Page>
   )

@@ -10,6 +10,7 @@ use App\Models\TrainingPlan;
 use App\Models\User;
 use App\Models\WorkoutSession;
 use App\Services\Notifier;
+use App\Services\SharingRequest;
 use App\Services\TrainingStats;
 use App\Services\WeeklyStreak;
 use App\Services\WorkoutLogger;
@@ -70,23 +71,10 @@ class TrainerController extends Controller
             return response()->json(['message' => 'No athlete account uses this email.'], 404);
         }
 
-        $trainerId = $request->user()->trainer->trainer_id;
-        $link = $athlete->trainers()->find($trainerId)?->pivot;
-
-        $problem = match (true) {
-            $link?->status === 'active' => 'This athlete is already your trainee.',
-            $link?->status === 'pending' => 'You already asked this athlete. Wait for their answer.',
-            $link !== null && $link->updated_at?->gt(now()->subDays(7)) => 'This athlete said no recently. You can ask again a week after their answer.',
-            default => null,
-        };
+        $problem = SharingRequest::ask($athlete->trainers(), $request->user()->trainer->trainer_id, 'This athlete is already your trainee.');
         if ($problem) {
             return response()->json(['message' => $problem], 422);
         }
-
-        $athlete->trainers()->syncWithoutDetaching([$trainerId => [
-            'status' => 'pending',
-            'start_date' => now(config('fitsync.timezone'))->toDateString(),
-        ]]);
 
         Notifier::send($athlete->user_id, 'A trainer wants to add you', "{$request->user()->name} asks to see your progress. Accept or decline.", 'plan', '/dashboard');
 
