@@ -26,7 +26,9 @@ class WaitingListController extends Controller
             ->get()
             ->sortBy(fn (WaitlistEntry $e) => ($e->status === 'offered' ? '0' : '1').$e->slot->start_time->toIso8601String());
 
-        return response()->json(['data' => $entries->map(fn (WaitlistEntry $e) => $e->toApiArray() + ['slot' => $e->slot->toApiArray()])->values()]);
+        $athlete = $request->user()->athlete->load('memberships');
+
+        return response()->json(['data' => $entries->map(fn (WaitlistEntry $e) => $e->toApiArray() + ['slot' => $e->slot->toApiArray($athlete)])->values()]);
     }
 
     public function store(Request $request, string $id): JsonResponse

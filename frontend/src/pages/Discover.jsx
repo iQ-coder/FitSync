@@ -3,9 +3,10 @@ import { useApi } from '../lib/hooks'
 import { dayKey, usePrefs } from '../lib/prefs'
 import { Link, useLocation, navigate } from '../lib/router'
 import { useAuth } from '../lib/auth'
-import { BookSlotModal, MembershipModal } from '../components/Checkout'
+import { BookSlotModal, MembershipModal, UpgradeModal } from '../components/Checkout'
+import { MemberOffer, MembershipType, Perks, SlotPrice } from '../components/Vip'
 import NearbyGyms from './NearbyGyms'
-import { Avatar, Badge, Button, Card, Empty, ErrorBox, Field, Input, Loader, Page, Select, Stars, Tabs } from '../components/ui'
+import { Alert, Avatar, Badge, Button, Card, Empty, ErrorBox, Field, Input, Loader, Page, Select, Stars, Tabs } from '../components/ui'
 
 const KINDS = {
   trainers: { url: '/trainers', label: 'Trainers', detail: '/trainers' },
@@ -124,7 +125,7 @@ export default function Discover() {
 }
 
 function SlotList({ slots, onPick }) {
-  const { t, date, time, money, weekday } = usePrefs()
+  const { t, date, time, weekday } = usePrefs()
   if (!slots?.length) return <Empty icon="▤" title={t('No open sessions')} text={t('Check again later or send a message.')} />
 
   const byDay = slots.reduce((acc, s) => {
@@ -148,8 +149,10 @@ function SlotList({ slots, onPick }) {
                 </strong>
                 {s.title && <strong>{s.title}</strong>}
                 <span>{t(s.session_mode === 'online' ? 'Online' : 'In person')}</span>
+                <SlotPrice slot={s} />
+                <MemberOffer slot={s} />
                 <span>
-                  {money(s.price)} · {s.seats_left > 0 ? t('{n} left', { n: s.seats_left }) : t('Full')}
+                  {s.seats_left > 0 ? t('{n} left', { n: s.seats_left }) : t('Full')}
                 </span>
                 {s.seats_left <= 0 && <span>{t('Waiting list')} ›</span>}
               </button>
@@ -247,12 +250,15 @@ export function ProviderDetail({ kind, id }) {
 }
 
 export function GymDetail({ id }) {
-  const { t, money } = usePrefs()
+  const { t, money, date } = usePrefs()
   const { user } = useAuth()
   const { data, loading, error, reload } = useApi(`/gyms/${id}`)
+  const [tier, setTier] = useState('standard')
+  const [upgrade, setUpgrade] = useState(false)
   const [slot, setSlot] = useState(null)
   const [option, setOption] = useState(null)
   const g = data?.data
+  const mine = g?.my_membership
 
   const guard = (fn) => () => {
     if (!user) return navigate('/login')
@@ -295,12 +301,29 @@ export function GymDetail({ id }) {
           </Card>
           <div className="stack-lg">
             <Card title={t('Memberships')} subtitle={t('Your membership becomes a QR code for check-in at the door.')}>
+              {mine && (
+                <Alert tone="success">
+                  <div className="waiting-row">
+                    <div>
+                      <strong>{t('You are a member')}</strong>
+                      <div className="small"><MembershipType membership={mine} /> {t('until {date}', { date: date(mine.end_date) })}</div>
+                    </div>
+                    {mine.upgrade_price !== null && (
+                      <Button size="sm" onClick={() => setUpgrade(true)}>★ {t('Upgrade to VIP')} · {money(mine.upgrade_price)}</Button>
+                    )}
+                  </div>
+                </Alert>
+              )}
+              {g.vip_monthly_price !== null && (
+                <Tabs tabs={[{ key: 'standard', label: t('Standard') }, { key: 'vip', label: '★ VIP' }]} value={tier} onChange={setTier} />
+              )}
+              <Perks tier={tier} />
               <div className="grid grid-3">
-                {g.membership_options.map((o) => (
+                {g.membership_options.filter((o) => o.tier === tier).map((o) => (
                   <div key={o.membership_type} className="plan-option">
                     <strong>{t(o.membership_type.charAt(0).toUpperCase() + o.membership_type.slice(1))}</strong>
                     <span className="price">{money(o.price)}</span>
-                    <span className="muted small">{t('{n} months', { n: o.months })}</span>
+                    <span className="muted small">{o.months === 1 ? t('1 month') : t('{n} months', { n: o.months })}</span>
                     <Button size="sm" onClick={guard(() => setOption(o))}>
                       {t('Choose')}
                     </Button>
@@ -308,7 +331,7 @@ export function GymDetail({ id }) {
                 ))}
               </div>
             </Card>
-            <Card title={t('Book a gym session')} subtitle={t('Single visits, subject to gym capacity.')}>
+            <Card title={t('Book a gym session')} subtitle={t('Visits and classes, subject to gym capacity.')}>
               <SlotList slots={g.slots} onPick={(s) => guard(() => setSlot(s))()} />
             </Card>
             <Card title={t('Reviews')}>
@@ -317,6 +340,7 @@ export function GymDetail({ id }) {
           </div>
         </div>
       )}
+      {upgrade && <UpgradeModal membership={mine} onClose={() => setUpgrade(false)} onDone={reload} />}
       {slot && <BookSlotModal slot={slot} providerName={g?.name} onClose={() => setSlot(null)} onBooked={reload} />}
       {option && <MembershipModal gym={g} option={option} onClose={() => setOption(null)} onDone={() => navigate('/memberships')} />}
     </Page>

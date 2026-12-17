@@ -5,12 +5,13 @@ import { useApi } from '../lib/hooks'
 import { dayKey, shiftISO, todayISO, usePrefs } from '../lib/prefs'
 import { Link } from '../lib/router'
 import { BookSlotModal } from '../components/Checkout'
+import { MemberOffer, SlotPrice } from '../components/Vip'
 import { Badge, Button, Card, Empty, ErrorBox, Loader, Page, Select } from '../components/ui'
 
 const WEEKS_AHEAD = 12
 
 function ClassCard({ c, canBook, onPick }) {
-  const { t, time, money } = usePrefs()
+  const { t, time } = usePrefs()
   const full = c.seats_left <= 0
   const type = CLASS_TYPES[c.class_type] || CLASS_TYPES.other
   return (
@@ -34,7 +35,8 @@ function ClassCard({ c, canBook, onPick }) {
         {c.what_to_bring && <p className="m0 muted small">{t('Bring')}: {c.what_to_bring}</p>}
       </div>
       <div className="class-book">
-        <strong>{c.price > 0 ? money(c.price) : t('Free')}</strong>
+        <SlotPrice slot={c} />
+        {canBook && <MemberOffer slot={c} />}
         <span className={`small ${full ? 'class-full' : 'muted'}`}>
           {full ? t('Full') : t('{n} of {total} seats left', { n: c.seats_left, total: c.capacity })}
         </span>

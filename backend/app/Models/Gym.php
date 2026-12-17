@@ -13,17 +13,26 @@ class Gym extends Model
 
     protected $fillable = [
         'gym_owner_id', 'name', 'description', 'location', 'latitude', 'longitude', 'capacity',
-        'session_price', 'monthly_price', 'opening_hours', 'is_active',
+        'session_price', 'monthly_price', 'vip_monthly_price', 'opening_hours', 'is_active',
     ];
 
     protected $casts = [
         'capacity' => 'integer',
         'session_price' => 'decimal:2',
         'monthly_price' => 'decimal:2',
+        'vip_monthly_price' => 'decimal:2',
         'is_active' => 'boolean',
         'latitude' => 'float',
         'longitude' => 'float',
     ];
+
+    /** Price of a whole membership, or null when the gym does not sell it. */
+    public function membershipPrice(string $type, string $tier = 'standard'): ?float
+    {
+        $monthly = $tier === 'vip' ? $this->vip_monthly_price : $this->monthly_price;
+
+        return $monthly === null ? null : round((float) $monthly * (int) config('fitsync.membership_months')[$type], 2);
+    }
 
     public function owner(): BelongsTo
     {
@@ -84,6 +93,7 @@ class Gym extends Model
             'capacity' => $this->capacity,
             'session_price' => (float) $this->session_price,
             'monthly_price' => (float) $this->monthly_price,
+            'vip_monthly_price' => $this->vip_monthly_price === null ? null : (float) $this->vip_monthly_price,
             'opening_hours' => $this->opening_hours,
             'is_active' => $this->is_active,
             'rating' => $avg === null ? null : round((float) $avg, 1),

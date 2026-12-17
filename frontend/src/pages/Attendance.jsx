@@ -3,6 +3,7 @@ import api, { errorMessage } from '../services/api'
 import { useApi } from '../lib/hooks'
 import { useNotify } from '../lib/notify'
 import { usePrefs } from '../lib/prefs'
+import { VipBadge } from '../components/Vip'
 import { Avatar, Badge, Button, Card, Empty, ErrorBox, Loader, Page } from '../components/ui'
 
 const TYPES = { training: 'Training session', consultation: 'Consultation', gym_session: 'Gym session' }
@@ -62,7 +63,7 @@ export default function Attendance() {
                 {s.people.map((p) => (
                   <div key={p.booking_id} className="attendance-person">
                     <Avatar name={p.name} size={32} />
-                    <strong>{p.name}</strong>
+                    <strong>{p.name} {p.price_type === 'vip' && <VipBadge />}</strong>
                     <div className="row gap-sm">
                       <Button size="sm" variant={p.attendance === 'attended' ? 'primary' : 'subtle'} aria-pressed={p.attendance === 'attended'} busy={busy === `${p.booking_id}true`} onClick={() => mark(p, true)}>
                         {p.attendance === 'attended' && '✓ '}{t('Came')}

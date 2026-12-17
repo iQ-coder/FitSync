@@ -90,13 +90,16 @@ class BookingController extends Controller
             'card.exp_year' => ['required_if:payment_method,card', 'integer', 'between:0,2100'],
             'card.cvc' => ['required_if:payment_method,card', 'string', 'max:4'],
             'card.name' => ['sometimes', 'nullable', 'string', 'max:100'],
+            // The price the athlete saw on the screen.
+            'expected_price' => ['sometimes', 'nullable', 'numeric', 'min:0'],
         ]);
 
         $result = $this->bookings->book(
             $request->user()->athlete,
             (int) $data['slot_id'],
             $data['payment_method'],
-            $data['card'] ?? []
+            $data['card'] ?? [],
+            isset($data['expected_price']) ? (float) $data['expected_price'] : null,
         );
 
         return match ($result['status']) {
@@ -117,7 +120,7 @@ class BookingController extends Controller
                 ],
             ], 409),
             'payment_failed' => response()->json(['message' => $result['message']], 402),
-            'duplicate' => response()->json(['message' => $result['message']], 409),
+            'duplicate', 'price_changed' => response()->json(['message' => $result['message']], 409),
             default => response()->json(['message' => $result['message']], 410),
         };
     }

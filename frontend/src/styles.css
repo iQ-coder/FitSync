@@ -3799,3 +3799,55 @@ textarea.input {
   flex: 1;
   min-width: 120px;
 }
+
+/* ------------------------------------------------- VIP and member prices */
+
+.badge-vip {
+  background: linear-gradient(135deg, #f3cf6b, #c9962b);
+  color: #2a1d02;
+}
+
+.slot-price {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.slot-price s {
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.slot .slot-price strong,
+.slot-pick .slot-price strong {
+  color: var(--text-primary);
+}
+
+.member-offer {
+  color: var(--success);
+}
+
+.slot .member-offer {
+  color: var(--success);
+}
+
+.perks {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.perks li::before {
+  content: '✓';
+  margin-inline-end: 8px;
+  color: var(--success);
+  font-weight: 700;
+}
+
+.membership-row {
+  display: grid;
+  gap: 6px;
+}

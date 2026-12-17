@@ -67,7 +67,11 @@ class Payment extends Model
         if ($this->membership_id) {
             $m = $this->membership;
 
-            return ucfirst((string) $m?->membership_type).' membership - '.$m?->gym?->name;
+            return match (true) {
+                $m?->upgraded_from !== null => 'VIP upgrade - ',
+                $m?->tier === 'vip' => 'VIP '.$m->membership_type.' membership - ',
+                default => ucfirst((string) $m?->membership_type).' membership - ',
+            }.$m?->gym?->name;
         }
 
         $b = $this->booking;

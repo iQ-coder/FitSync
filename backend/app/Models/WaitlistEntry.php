@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Collection;
 
 class WaitlistEntry extends Model
 {
@@ -34,12 +35,21 @@ class WaitlistEntry extends Model
         return $query->whereIn('status', self::OPEN_STATUSES);
     }
 
+    /** Everybody waiting, in the order the seats are offered: VIP members of the gym first. */
+    public static function queue(AvailabilitySlot $slot): Collection
+    {
+        return self::where('slot_id', $slot->slot_id)->where('status', 'waiting')->orderBy('waitlist_id')
+            ->with(['athlete.user', 'athlete.memberships'])->get()
+            ->sortBy(fn (self $e) => $slot->membershipOf($e->athlete)?->tier === 'vip' ? 0 : 1)
+            ->values();
+    }
+
     public function toApiArray(): array
     {
         return [
             'status' => $this->status,
             'position' => $this->status === 'waiting'
-                ? self::where('slot_id', $this->slot_id)->where('status', 'waiting')->where('waitlist_id', '<=', $this->waitlist_id)->count()
+                ? self::queue($this->slot)->search(fn (self $e) => $e->waitlist_id === $this->waitlist_id) + 1
                 : null,
             'offer_expires_at' => $this->offer_expires_at?->toIso8601String(),
         ];

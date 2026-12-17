@@ -20,7 +20,7 @@ class Booking extends Model
 
     protected $fillable = [
         'athlete_id', 'slot_id', 'trainer_id', 'nutritionist_id', 'gym_id',
-        'session_type', 'session_mode', 'scheduled_at', 'ends_at', 'price',
+        'session_type', 'session_mode', 'scheduled_at', 'ends_at', 'price', 'price_type',
         'meeting_link', 'fallback_to_chat', 'started_at', 'status', 'cancel_reason',
         'reminded_day_at', 'reminded_hour_at', 'moved_at',
         'attendance', 'attendance_marked_at',
@@ -198,6 +198,7 @@ class Booking extends Model
             'scheduled_at' => $this->scheduled_at?->toIso8601String(),
             'ends_at' => $this->ends_at?->toIso8601String(),
             'price' => (float) $this->price,
+            'price_type' => $this->price_type,
             'status' => $this->status,
             'cancel_reason' => $this->cancel_reason,
             'attendance' => $this->attendance,

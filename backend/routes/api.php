@@ -115,6 +115,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
 
         Route::get('/memberships', [MembershipController::class, 'index']);
         Route::post('/memberships', [MembershipController::class, 'store'])->middleware('throttle:20,1');
+        Route::post('/memberships/{id}/upgrade', [MembershipController::class, 'upgrade'])->whereNumber('id')->middleware('throttle:20,1');
         Route::get('/check-in-code', [MembershipController::class, 'checkInCode']);
         Route::get('/attendance', [MembershipController::class, 'attendance']);
 
@@ -289,6 +290,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
             Route::get('/memberships', [GymOwnerController::class, 'memberships']);
             Route::post('/memberships', [GymOwnerController::class, 'storeMembership']);
             Route::post('/memberships/{membershipId}/renew', [GymOwnerController::class, 'renewMembership'])->whereNumber('membershipId');
+            Route::post('/memberships/{membershipId}/upgrade', [GymOwnerController::class, 'upgradeMembership'])->whereNumber('membershipId');
             Route::post('/memberships/{membershipId}/confirm-payment', [GymOwnerController::class, 'confirmMembershipPayment'])->whereNumber('membershipId');
             Route::post('/memberships/{membershipId}/cancel', [GymOwnerController::class, 'cancelMembership'])->whereNumber('membershipId');
 
