@@ -1146,6 +1146,28 @@ textarea.input {
   overflow-y: auto;
 }
 
+/* Phones: hang the list from the whole top bar, not the bell, so it stays on screen. */
+@media (max-width: 640px) {
+  .bell {
+    position: static;
+  }
+
+  .bell > .icon-btn {
+    position: relative;
+  }
+
+  .bell-menu {
+    inset-inline: 12px;
+    width: auto;
+    max-height: calc(100vh - 96px);
+    max-height: calc(100dvh - 96px);
+  }
+
+  .bell-item {
+    overflow-wrap: anywhere;
+  }
+}
+
 .dropdown-head {
   display: flex;
   justify-content: space-between;
