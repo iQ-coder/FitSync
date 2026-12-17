@@ -29,7 +29,7 @@ class BookingService
 
     /**
      * @return array{status: string, booking?: Booking, message: string, alternatives?: Collection}
-     *   status: booked | full | unavailable | duplicate | payment_failed
+     *   status: booked | full | unavailable | duplicate | clash | payment_failed
      */
     public function book(Athlete $athlete, int $slotId, string $method, array $card = []): array
     {
@@ -55,11 +55,17 @@ class BookingService
                 return ['status' => 'duplicate', 'message' => 'You have already booked this session.'];
             }
 
+            // One booking at a time per athlete, so two taps cannot both pass the check below.
+            Athlete::whereKey($athlete->athlete_id)->lockForUpdate()->first();
+            if ($clash = self::clash($athlete->athlete_id, $slot)) {
+                return ['status' => 'clash', 'message' => 'You already have a session at that time.', 'clash' => $clash];
+            }
+
             if ($slot->booked_count >= $slot->capacity) {
                 return [
                     'status' => 'full',
                     'message' => 'This session is full. Here are other available sessions.',
-                    'alternatives' => $this->alternatives($slot),
+                    'alternatives' => $this->alternatives($slot, $athlete->athlete_id),
                 ];
             }
 
@@ -246,8 +252,20 @@ class BookingService
         );
     }
 
+    /** The athlete's own active booking that overlaps this slot, if any. Back-to-back sessions are fine. */
+    public static function clash(int $athleteId, AvailabilitySlot $slot): ?Booking
+    {
+        return Booking::where('athlete_id', $athleteId)
+            ->active()
+            ->where('slot_id', '!=', $slot->slot_id)
+            ->where('scheduled_at', '<', $slot->end_time)
+            ->where('ends_at', '>', $slot->start_time)
+            ->orderBy('scheduled_at')
+            ->first();
+    }
+
     /** Up to five other bookable sessions: same provider first, then similar providers. */
-    public function alternatives(AvailabilitySlot $slot): Collection
+    public function alternatives(AvailabilitySlot $slot, ?int $athleteId = null): Collection
     {
         $base = AvailabilitySlot::bookable()
             ->where('slot_id', '!=', $slot->slot_id)
@@ -272,7 +290,7 @@ class BookingService
             ->get();
 
         return $sameProvider->concat($similar)
-            ->filter(fn (AvailabilitySlot $s) => $this->providerIsListed($s))
+            ->filter(fn (AvailabilitySlot $s) => $this->providerIsListed($s) && ! ($athleteId && self::clash($athleteId, $s)))
             ->map(fn (AvailabilitySlot $s) => $s->toApiArray())
             ->values();
     }

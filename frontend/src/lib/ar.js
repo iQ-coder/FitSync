@@ -1632,6 +1632,7 @@ const ar = {
   'Request declined.': 'تم رفض الطلب.',
   'This trainer can no longer see your progress.': 'لم يعد بإمكان هذا المدرّب رؤية تقدّمك.',
   'Booking shares your profile, email, health notes, weight, measurements and workouts with this trainer. You can stop this in Settings.': 'عند الحجز تُشارك ملفك وبريدك الإلكتروني وملاحظاتك الصحية ووزنك وقياساتك وتمارينك مع هذا المدرّب. يمكنك إيقاف ذلك من الإعدادات.',
+  'You already have a session at that time.': 'لديك جلسة أخرى في هذا الوقت.',
 }
 
 export default ar
