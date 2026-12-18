@@ -28,7 +28,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Guessing is limited per account, so people on the same Wi-Fi do not block
         // each other; a second, wider limit stops one address from trying many accounts.
-        foreach (['login' => 5, 'otp-verify' => 10, 'otp-resend' => 3] as $name => $perMinute) {
+        foreach (['login' => 5, 'otp-verify' => 10, 'otp-resend' => 3, 'password-forgot' => 3, 'password-reset' => 10] as $name => $perMinute) {
             RateLimiter::for($name, function (Request $request) use ($name, $perMinute) {
                 $account = $request->input('login') ?? $request->input('email');
                 $account = is_string($account) ? mb_strtolower(trim($account)) : '';

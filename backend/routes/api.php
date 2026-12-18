@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\MyNutritionistsController;
 use App\Http\Controllers\Api\MyTrainersController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\NutritionistController;
+use App\Http\Controllers\Api\PasswordResetController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\ProgressController;
@@ -46,6 +47,8 @@ Route::post('/register', [AuthController::class, 'register'])->middleware('throt
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
 Route::post('/otp/verify', [AuthController::class, 'verifyOtp'])->middleware('throttle:otp-verify');
 Route::post('/otp/resend', [AuthController::class, 'resendOtp'])->middleware('throttle:otp-resend');
+Route::post('/password/forgot', [PasswordResetController::class, 'forgot'])->middleware('throttle:password-forgot');
+Route::post('/password/reset', [PasswordResetController::class, 'reset'])->middleware('throttle:password-reset');
 
 // Directory (FR 3): anyone can browse verified providers and gyms.
 Route::get('/trainers', [DirectoryController::class, 'trainers']);

@@ -18,6 +18,7 @@ class OtpService
 {
     public const PURPOSE_LOGIN = 'login';
     public const PURPOSE_VERIFY_EMAIL = 'verify_email';
+    public const PURPOSE_RESET_PASSWORD = 'reset_password';
 
     /**
      * Creates a code, invalidates older unused codes for the same purpose
@@ -86,13 +87,19 @@ class OtpService
 
     private function deliver(User $user, string $code, string $purpose): void
     {
-        $subject = $purpose === self::PURPOSE_LOGIN
-            ? 'Your FitSync login code'
-            : 'Verify your FitSync email';
+        $subject = match ($purpose) {
+            self::PURPOSE_LOGIN => 'Your FitSync login code',
+            self::PURPOSE_RESET_PASSWORD => 'Reset your FitSync password',
+            default => 'Verify your FitSync email',
+        };
 
-        $body = "Your FitSync verification code is: {$code}\n\n"
+        $intro = $purpose === self::PURPOSE_RESET_PASSWORD
+            ? "Someone asked to reset the password of your FitSync account.\nYour code is: {$code}\n\n"
+            : "Your FitSync verification code is: {$code}\n\n";
+
+        $body = $intro
             .'It expires in '.config('fitsync.otp.ttl_minutes', 10).' minutes. '
-            .'If you did not request it, you can ignore this email.';
+            .'If you did not request it, you can ignore this email; your password stays the same.';
 
         try {
             Mail::raw($body, function ($message) use ($user, $subject) {
