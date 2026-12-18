@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Services\AttendanceBook;
 use App\Services\BookingService;
 use App\Services\CheckInCode;
+use App\Services\GymReport;
 use App\Services\MembershipUpgrade;
 use App\Services\Notifier;
 use Carbon\CarbonImmutable;
@@ -493,65 +494,12 @@ class GymOwnerController extends Controller
     }
 
     /** FR 24: monthly attendance and revenue report. */
-    public function report(Request $request, string $gymId): JsonResponse
+    public function report(Request $request, string $gymId, GymReport $report): JsonResponse
     {
         $gym = $this->gym($request, $gymId);
         $data = $request->validate(['month' => ['sometimes', 'date_format:Y-m']]);
 
-        $tz = config('fitsync.timezone');
-        $start = CarbonImmutable::createFromFormat('!Y-m', $data['month'] ?? now($tz)->format('Y-m'), $tz);
-        $end = $start->addMonth();
-
-        $attendance = $gym->attendances()
-            ->where('check_in_time', '>=', $start->utc())
-            ->where('check_in_time', '<', $end->utc())
-            ->get(['check_in_time', 'athlete_id']);
-
-        $daily = [];
-        for ($d = $start; $d->lt($end); $d = $d->addDay()) {
-            $daily[$d->toDateString()] = 0;
-        }
-        foreach ($attendance as $a) {
-            $key = CarbonImmutable::parse($a->check_in_time)->timezone($tz)->toDateString();
-            if (isset($daily[$key])) {
-                $daily[$key]++;
-            }
-        }
-
-        $payments = Payment::earned()
-            ->where('payment_date', '>=', $start->utc())
-            ->where('payment_date', '<', $end->utc())
-            ->where(fn ($q) => $q
-                ->whereIn('membership_id', $gym->memberships()->select('membership_id'))
-                ->orWhereIn('booking_id', $gym->bookings()->select('booking_id')))
-            ->get(['amount', 'refunded_amount', 'status', 'membership_id', 'booking_id']);
-
-        $membershipRevenue = $payments->whereNotNull('membership_id')->sum(fn (Payment $p) => $p->keptAmount());
-        $sessionRevenue = $payments->whereNotNull('booking_id')->sum(fn (Payment $p) => $p->keptAmount());
-
-        return response()->json([
-            'gym_id' => $gym->gym_id,
-            'month' => $start->format('Y-m'),
-            'currency' => config('fitsync.currency'),
-            'attendance_total' => $attendance->count(),
-            'unique_members' => $attendance->pluck('athlete_id')->unique()->count(),
-            'attendance_daily' => collect($daily)->map(fn ($count, $date) => ['date' => $date, 'count' => $count])->values(),
-            'revenue_total' => round($membershipRevenue + $sessionRevenue, 2),
-            'revenue_memberships' => round($membershipRevenue, 2),
-            'revenue_sessions' => round($sessionRevenue, 2),
-            'active_members' => $gym->memberships()->validOn()->count(),
-            'vip_members' => $gym->memberships()->validOn()->where('tier', 'vip')->count(),
-            'new_memberships' => $gym->memberships()
-                ->whereNull('upgraded_from')
-                ->where('created_at', '>=', $start->utc())
-                ->where('created_at', '<', $end->utc())
-                ->count(),
-            'equipment_in_maintenance' => $gym->equipment()->where('status', '!=', 'operational')->count(),
-            'upcoming_maintenance' => MaintenanceSchedule::whereIn('equipment_id', $gym->equipment()->select('equipment_id'))
-                ->where('status', 'scheduled')
-                ->whereDate('scheduled_date', '>=', now($tz)->toDateString())
-                ->count(),
-        ]);
+        return response()->json($report->build($gym, $data['month'] ?? null));
     }
 
     // ------------------------------------------------------------ helpers
