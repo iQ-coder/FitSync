@@ -1778,6 +1778,21 @@ const ar = {
   'This browser cannot receive notifications.': 'لا يمكن لهذا المتصفح استقبال الإشعارات.',
   'Notifications are on for this device.': 'الإشعارات مفعّلة على هذا الجهاز.',
   'Test sent. It arrives in a few seconds.': 'تم إرسال التجربة. تصل خلال ثوانٍ.',
+  'Forgot password?': 'نسيت كلمة المرور؟',
+  'Forgot your password?': 'نسيت كلمة المرور؟',
+  'Enter the email of your account and we will send you a code to choose a new password.': 'أدخل البريد الإلكتروني لحسابك وسنرسل لك رمزاً لاختيار كلمة مرور جديدة.',
+  'The demo accounts all share the password shown on the sign-in page, so they cannot be reset.': 'جميع الحسابات التجريبية تستخدم كلمة المرور الظاهرة في صفحة تسجيل الدخول، لذلك لا يمكن إعادة تعيينها.',
+  'Send code': 'إرسال الرمز',
+  'Remembered it?': 'تذكّرتها؟',
+  'Choose a new password': 'اختر كلمة مرور جديدة',
+  'If an account uses {email}, we sent it a 6-digit code. Check your inbox and spam folder.': 'إذا كان هناك حساب يستخدم {email} فقد أرسلنا إليه رمزاً من 6 أرقام. تحقق من صندوق الوارد ومجلد الرسائل غير المرغوب فيها.',
+  'Code from the email': 'الرمز من البريد الإلكتروني',
+  'Save new password': 'حفظ كلمة المرور الجديدة',
+  'Password changed': 'تم تغيير كلمة المرور',
+  'Your password was changed. You can sign in now.': 'تم تغيير كلمة المرور. يمكنك تسجيل الدخول الآن.',
+  'For your safety, every device that was signed in to your account was signed out.': 'حفاظاً على أمانك، تم تسجيل الخروج من جميع الأجهزة التي كانت مسجلة الدخول إلى حسابك.',
+  'If an account uses this email, we sent it a code.': 'إذا كان هناك حساب يستخدم هذا البريد فقد أرسلنا إليه رمزاً.',
+  'Your password was reset with a code sent to your email. If this was not you, contact the FitSync team.': 'تمت إعادة تعيين كلمة المرور برمز أُرسل إلى بريدك الإلكتروني. إذا لم تكن أنت من فعل ذلك فتواصل مع فريق FitSync.',
 }
 
 export default ar

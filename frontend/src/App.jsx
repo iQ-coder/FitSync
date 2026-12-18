@@ -5,7 +5,7 @@ import { PrefsProvider, usePrefs } from './lib/prefs'
 import { matchPath, navigate, useLocation } from './lib/router'
 import Layout, { Toasts, OfflineBanner } from './components/Layout'
 import { Button, Empty, Loader } from './components/ui'
-import { Login, Register } from './pages/Auth'
+import { ForgotPassword, Login, Register } from './pages/Auth'
 import Dashboard from './pages/Dashboard'
 import Discover, { GymDetail, ProviderDetail } from './pages/Discover'
 import Bookings from './pages/Bookings'
@@ -102,7 +102,7 @@ function Router() {
   const { path } = useLocation()
   const { user, ready } = useAuth()
   const { t } = usePrefs()
-  const isAuthPage = path === '/login' || path === '/register'
+  const isAuthPage = path === '/login' || path === '/register' || path === '/forgot-password'
 
   useEffect(() => {
     if (!ready) return
@@ -121,7 +121,7 @@ function Router() {
     return (
       <>
         <OfflineBanner />
-        {path === '/register' ? <Register /> : <Login />}
+        {path === '/register' ? <Register /> : path === '/forgot-password' ? <ForgotPassword /> : <Login />}
       </>
     )
   }

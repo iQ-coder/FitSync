@@ -157,6 +157,9 @@ export function Login() {
               required
             />
           </Field>
+          <p className="end small auth-forgot">
+            <Link to="/forgot-password">{t('Forgot password?')}</Link>
+          </p>
           <ErrorBox message={error} />
           <Button type="submit" busy={busy} className="btn-block">
             {t('Sign in')}
@@ -177,6 +180,137 @@ export function Login() {
           </details>
         </form>
       )}
+    </AuthShell>
+  )
+}
+
+export function ForgotPassword() {
+  const { t } = usePrefs()
+  const [step, setStep] = useState('email')
+  const [email, setEmail] = useState('')
+  const [form, setForm] = useState({ code: '', password: '', password_confirmation: '' })
+  const [devCode, setDevCode] = useState(false)
+  const [errors, setErrors] = useState({})
+  const [error, setError] = useState(null)
+  const [info, setInfo] = useState(null)
+  const [busy, setBusy] = useState(false)
+
+  const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
+
+  const sendCode = async (again = false) => {
+    setBusy(true)
+    setError(null)
+    setInfo(null)
+    try {
+      const res = await api.post('/password/forgot', { email: email.trim() })
+      setDevCode(Boolean(res.data.dev_code))
+      setForm((f) => ({ ...f, code: res.data.dev_code || '' }))
+      setStep('code')
+      if (again) setInfo(t('A new code was sent.'))
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const askCode = (e) => {
+    e.preventDefault()
+    sendCode()
+  }
+
+  const save = async (e) => {
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
+    setErrors({})
+    setInfo(null)
+    try {
+      await api.post('/password/reset', { email: email.trim(), ...form, code: form.code.trim() })
+      setStep('done')
+    } catch (err) {
+      setErrors(fieldErrors(err))
+      setError(errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (step === 'done') {
+    return (
+      <AuthShell title={t('Password changed')}>
+        <div className="stack">
+          <Alert tone="success">{t('Your password was changed. You can sign in now.')}</Alert>
+          <p className="muted small">{t('For your safety, every device that was signed in to your account was signed out.')}</p>
+          <Button className="btn-block" onClick={() => navigate('/login', { replace: true })}>
+            {t('Sign in')}
+          </Button>
+        </div>
+      </AuthShell>
+    )
+  }
+
+  if (step === 'code') {
+    return (
+      <AuthShell title={t('Choose a new password')}>
+        <form onSubmit={save} className="stack">
+          <Alert tone="info">{t('If an account uses {email}, we sent it a 6-digit code. Check your inbox and spam folder.', { email: email.trim() })}</Alert>
+          {devCode && <p className="muted small">{t('Development mode: the code was filled in for you.')}</p>}
+          <Field label={t('Code from the email')} error={errors.code}>
+            <Input
+              value={form.code}
+              onChange={(e) => setForm({ ...form, code: e.target.value.replace(/\D/g, '').slice(0, 8) })}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              className="input otp-input"
+              autoFocus
+              required
+            />
+          </Field>
+          <div className="grid grid-2">
+            <Field label={t('New password')} error={errors.password}>
+              <Input type="password" value={form.password} onChange={set('password')} required autoComplete="new-password" />
+            </Field>
+            <Field label={t('Confirm password')}>
+              <Input type="password" value={form.password_confirmation} onChange={set('password_confirmation')} required autoComplete="new-password" />
+            </Field>
+          </div>
+          <PasswordRules password={form.password} />
+          <ErrorBox message={Object.keys(errors).length ? null : error} />
+          {info && <p className="muted small">{info}</p>}
+          <Button type="submit" busy={busy} className="btn-block">
+            {t('Save new password')}
+          </Button>
+          <div className="row between">
+            <button type="button" className="link-btn" onClick={() => setStep('email')}>
+              ← {t('Go back')}
+            </button>
+            <button type="button" className="link-btn" onClick={() => sendCode(true)} disabled={busy}>
+              {t('Resend code')}
+            </button>
+          </div>
+        </form>
+      </AuthShell>
+    )
+  }
+
+  return (
+    <AuthShell title={t('Forgot your password?')} subtitle={t('Enter the email of your account and we will send you a code to choose a new password.')}>
+      <form onSubmit={askCode} className="stack">
+        <Field label={t('Email')}>
+          <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus autoComplete="email" />
+        </Field>
+        {import.meta.env.VITE_DEMO === 'true' && (
+          <p className="muted small">{t('The demo accounts all share the password shown on the sign-in page, so they cannot be reset.')}</p>
+        )}
+        <ErrorBox message={error} />
+        <Button type="submit" busy={busy} className="btn-block">
+          {t('Send code')}
+        </Button>
+        <p className="muted center">
+          {t('Remembered it?')} <Link to="/login">{t('Sign in')}</Link>
+        </p>
+      </form>
     </AuthShell>
   )
 }
