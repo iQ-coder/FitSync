@@ -3,12 +3,12 @@ import api, { errorMessage, fieldErrors } from '../services/api'
 import { useApi } from '../lib/hooks'
 import { useNotify } from '../lib/notify'
 import { todayISO, usePrefs } from '../lib/prefs'
-import { Link } from '../lib/router'
+import { Link, navigate } from '../lib/router'
 import BarChart from '../components/BarChart'
 import QrScanner from '../components/QrScanner'
 import { MembershipType, VipBadge } from '../components/Vip'
 import {
-  Alert, Badge, Button, Card, Empty, ErrorBox, Field, Grid, Input, Loader, Modal, Page, Select, Stat, StatusBadge, Tabs, Textarea,
+  Alert, Badge, Button, Card, Empty, ErrorBox, Field, Grid, Input, Loader, Modal, Page, Progress, Select, Stat, StatusBadge, Tabs, Textarea,
 } from '../components/ui'
 
 /* --------------------------------------------------------------- gym picker */
@@ -730,11 +730,35 @@ export function CheckIn() {
 
 /* --------------------------------------------------------------- reports */
 
+// Syrian week: Saturday first. ISO weekdays, 1 = Monday.
+const WEEK_ORDER = [6, 7, 1, 2, 3, 4, 5]
+
 function ReportContent({ gym }) {
-  const { t, money, shortDate, date } = usePrefs()
+  const { t, lang, money, number, date, weekday } = usePrefs()
   const [month, setMonth] = useState(todayISO().slice(0, 7))
   const { data, loading, error, reload } = useApi(`/owner/gyms/${gym.gym_id}/report`, { month })
   const r = data
+  const locale = lang === 'ar' ? 'ar-SY' : 'en-GB'
+  const isThisMonth = month === todayISO().slice(0, 7)
+
+  const monthName = (ym, style = 'short') =>
+    new Intl.DateTimeFormat(locale, { month: style, year: style === 'long' ? 'numeric' : undefined, timeZone: 'UTC' }).format(new Date(`${ym}-15T12:00:00Z`))
+  // 1 Jan 2024 was a Monday, so day n of that week is ISO weekday n.
+  const dayIso = (w) => `2024-01-0${w}`
+  const shortDay = (w) => new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${dayIso(w)}T12:00:00Z`))
+  const hourLabel = (h) => `${String(h).padStart(2, '0')}:00`
+
+  let hours = []
+  if (r) {
+    const used = r.visits_by_hour.map((v, h) => (v ? h : null)).filter((h) => h !== null)
+    const from = used.length ? Math.min(...used) : 6
+    const to = used.length ? Math.max(...used) : 22
+    for (let h = from; h <= to; h++) hours.push(h)
+  }
+  const busiestHour = r && r.attendance_total ? r.visits_by_hour.indexOf(Math.max(...r.visits_by_hour)) : null
+  const busiestDay = r && r.attendance_total ? r.visits_by_weekday.indexOf(Math.max(...r.visits_by_weekday)) + 1 : null
+  const classes = r?.classes
+  const ren = r?.renewals
 
   return (
     <div className="stack-lg">
@@ -748,32 +772,165 @@ function ReportContent({ gym }) {
       {loading && !r && <Loader />}
       {r && (
         <div className="stack-lg print-area">
+          {isThisMonth && <p className="muted small m0">{t('This month is not over yet, so the numbers are so far.')}</p>}
           <Grid cols={4}>
-            <Stat label={t('Visits')} value={r.attendance_total} hint={t('{n} unique members', { n: r.unique_members })} />
-            <Stat label={t('Revenue')} value={money(r.revenue_total)} hint={`${t('Memberships')}: ${money(r.revenue_memberships)} · ${t('Sessions')}: ${money(r.revenue_sessions)}`} />
+            <Stat
+              label={t('Visits')}
+              value={number(r.attendance_total)}
+              hint={`${t('{n} unique members', { n: r.unique_members })} · ${t('{month}: {n}', { month: monthName(r.previous.month), n: number(r.previous.attendance_total) })}`}
+            />
+            <Stat
+              label={t('Revenue')}
+              value={money(r.revenue_total)}
+              hint={t('{month}: {n}', { month: monthName(r.previous.month), n: money(r.previous.revenue_total) })}
+            />
             <Stat label={t('Active members')} value={r.active_members} hint={`${t('{n} new this month', { n: r.new_memberships })}${r.vip_members ? ` · VIP: ${r.vip_members}` : ''}`} />
             <Stat
-              label={t('Equipment')}
-              value={r.equipment_in_maintenance}
-              hint={t('{n} upcoming maintenance visits', { n: r.upcoming_maintenance })}
-              tone={r.equipment_in_maintenance ? 'yellow' : null}
+              label={t('Renewed')}
+              value={ren.renewal_percent === null ? '—' : `${ren.renewal_percent}%`}
+              hint={ren.ended ? t('{renewed} of {ended} memberships that ended', { renewed: ren.renewed, ended: ren.ended }) : t('No memberships ended this month.')}
             />
           </Grid>
+
+          <Card title={t('Money, last 6 months')} subtitle={`${t('Memberships')}: ${money(r.revenue_memberships)} · ${t('Classes and sessions')}: ${money(r.revenue_sessions)}`}>
+            <BarChart
+              data={r.revenue_trend.map((m) => ({
+                label: monthName(m.month),
+                value: m.total,
+                tooltip: `${monthName(m.month, 'long')} · ${t('Memberships')}: ${money(m.memberships)} · ${t('Classes and sessions')}: ${money(m.sessions)}`,
+              }))}
+              format={money}
+              everyNthLabel={lang === 'ar' ? 2 : 1}
+              ariaLabel={t('Money, last 6 months')}
+            />
+          </Card>
+
+          <Grid cols={2}>
+            <Card title={t('Busiest hours')} subtitle={busiestHour !== null ? t('Most visits between {from} and {to}.', { from: hourLabel(busiestHour), to: hourLabel(busiestHour + 1) }) : null}>
+              {r.attendance_total ? (
+                <BarChart
+                  data={hours.map((h) => ({ label: hourLabel(h), value: r.visits_by_hour[h], tooltip: `${hourLabel(h)}–${hourLabel(h + 1)}` }))}
+                  format={(v) => t('{n} visits', { n: v })}
+                  everyNthLabel={3}
+                  ariaLabel={t('Busiest hours')}
+                />
+              ) : (
+                <p className="muted small m0">{t('No visits this month.')}</p>
+              )}
+            </Card>
+            <Card title={t('Busiest days')} subtitle={busiestDay ? t('Busiest day: {day}.', { day: weekday(dayIso(busiestDay)) }) : null}>
+              {r.attendance_total ? (
+                <BarChart
+                  data={WEEK_ORDER.map((w) => ({ label: shortDay(w), value: r.visits_by_weekday[w - 1], tooltip: weekday(dayIso(w)) }))}
+                  format={(v) => t('{n} visits', { n: v })}
+                  everyNthLabel={1}
+                  ariaLabel={t('Busiest days')}
+                />
+              ) : (
+                <p className="muted small m0">{t('No visits this month.')}</p>
+              )}
+            </Card>
+          </Grid>
+
           <Card title={t('Daily visits')}>
             <BarChart
-              data={r.attendance_daily.map((d) => ({ label: shortDate(d.date), value: d.count, tooltip: date(d.date) }))}
+              data={r.attendance_daily.map((d) => ({ label: number(Number(d.date.slice(8))), value: d.count, tooltip: date(d.date) }))}
               format={(v) => t('{n} visits', { n: v })}
               everyNthLabel={5}
               ariaLabel={t('Daily visits')}
             />
           </Card>
+
+          <Card
+            title={t('Classes')}
+            subtitle={
+              classes.held
+                ? `${t('{n} classes held', { n: classes.held })} · ${t('{n}% of places booked', { n: classes.fill_percent })}${classes.show_percent !== null ? ` · ${t('{n}% of booked members came', { n: classes.show_percent })}` : ''}`
+                : null
+            }
+          >
+            {classes.held === 0 ? (
+              <p className="muted small m0">{t('No classes took place this month.')}</p>
+            ) : (
+              <div className="table-wrap">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>{t('Class')}</th>
+                      <th>{t('Held')}</th>
+                      <th>{t('Places booked')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {classes.by_class.map((c) => (
+                      <tr key={c.title}>
+                        <td>
+                          <strong>{c.title}</strong>
+                        </td>
+                        <td>{c.sessions}</td>
+                        <td className="report-fill">
+                          <span className="small">
+                            {c.booked}/{c.seats} · {c.fill_percent}%
+                            {c.full_sessions > 0 && <span className="muted"> · {t('full {n}×', { n: c.full_sessions })}</span>}
+                          </span>
+                          <Progress value={c.fill_percent} />
+                          {c.show_percent !== null && <span className="muted small">{t('{n}% came', { n: c.show_percent })}</span>}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+
+          <Grid cols={2}>
+            <Card title={t('Did not renew')} subtitle={t('Their membership ended this month and they have not come back yet.')}>
+              <MemberList
+                members={ren.not_renewed}
+                when={(m) => t('Ended {date}', { date: date(m.end_date) })}
+                empty={ren.ended ? t('Everyone whose membership ended this month renewed.') : t('No memberships ended this month.')}
+              />
+            </Card>
+            {isThisMonth && (
+              <Card title={t('Ending in the next 14 days')} subtitle={t('Not renewed yet. A short message now often keeps a member.')}>
+                <MemberList members={r.ending_soon} when={(m) => t('Ends {date}', { date: date(m.end_date) })} empty={t('No memberships end in the next 14 days.')} />
+              </Card>
+            )}
+          </Grid>
+
           {r.equipment_in_maintenance > 0 && (
             <Alert tone="warning">
-              {t('{n} machines need attention.', { n: r.equipment_in_maintenance })} <Link to="/gym/equipment" className="link-btn">{t('Equipment')}</Link>
+              {t('{n} machines need attention.', { n: r.equipment_in_maintenance })} {t('{n} upcoming maintenance visits', { n: r.upcoming_maintenance })}.{' '}
+              <Link to="/gym/equipment" className="link-btn">{t('Equipment')}</Link>
             </Alert>
           )}
         </div>
       )}
+    </div>
+  )
+}
+
+function MemberList({ members, when, empty }) {
+  const { t } = usePrefs()
+  if (!members.length) return <p className="muted small m0">{empty}</p>
+  return (
+    <div className="list">
+      {members.map((m) => (
+        <div key={m.membership_id} className="row between gap-sm">
+          <span className="stack-xs">
+            <strong>{m.name}</strong>
+            <span className="muted small row gap-sm wrap">
+              <MembershipType membership={m} /> · {when(m)}
+            </span>
+          </span>
+          {m.user_id && (
+            <Button size="sm" variant="subtle" className="no-print" onClick={() => navigate(`/messages?user=${m.user_id}`)}>
+              {t('Message')}
+            </Button>
+          )}
+        </div>
+      ))}
     </div>
   )
 }

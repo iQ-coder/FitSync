@@ -305,6 +305,9 @@ class DemoSeeder extends Seeder
         $pg = $this->booking($otherAthlete, $pastGym, 'completed', 'cash');
         Review::create(['athlete_id' => $otherAthlete->athlete_id, 'booking_id' => $pg->booking_id, 'gym_id' => $gym->gym_id, 'rating' => 4, 'comment' => 'Clean gym, a bit crowded at 8am.']);
 
+        // Six months of made-up members, visits and classes, so the owner's reports have something to show.
+        $this->gymHistory($gym, $today, $trainer);
+
         // ------------------------------------------------------ training plan
         $plan = TrainingPlan::create([
             'athlete_id' => $athlete->athlete_id,
@@ -421,6 +424,96 @@ class DemoSeeder extends Seeder
         ])->save();
 
         return $user;
+    }
+
+    /**
+     * Sample history for one gym: 24 members who join over the last six months,
+     * most of them renewing every month and some stopping; their visits on open
+     * days (the gym is closed on Fridays); and the weekly classes of the last
+     * eight weeks with who came. Everything is made up and fixed, not random.
+     */
+    private function gymHistory(Gym $gym, CarbonImmutable $today, Trainer $coach): void
+    {
+        $names = ['Ahmad Nasser', 'Hala Mansour', 'Yazan Haddad', 'Rasha Khoury', 'Tarek Saba', 'Nour Hamdan', 'Bassel Kanaan', 'Dana Atassi',
+            'Majd Shami', 'Reem Halabi', 'Fares Zein', 'Lama Jaber', 'Wael Qassab', 'Sara Mardini', 'Mazen Halwani', 'Mais Tello',
+            'Hadi Sabbagh', 'Ruba Azem', 'Karim Laham', 'Joud Barakat', 'Anas Rifai', 'Yara Daher', 'Ghaith Nahhas', 'Tala Sukkar'];
+        $password = Hash::make(self::PASSWORD);
+        $hours = [7, 18, 19, 17, 8, 20, 18, 6, 21, 19, 12, 18];
+        $visitsEvery = [2, 3, 3, 4, 2, 5];
+        $members = [];
+        $rows = [];
+
+        foreach ($names as $i => $name) {
+            $user = new User(['name' => $name, 'email' => sprintf('member%02d@example.test', $i + 1), 'password' => $password, 'locale' => 'en']);
+            $user->forceFill(['role' => User::ROLE_ATHLETE, 'is_active' => true, 'email_verified_at' => now(), 'password_changed_at' => now()])->save();
+            $member = Athlete::create(['user_id' => $user->id, 'gender' => $i % 2 ? 'female' : 'male', 'location' => 'Damascus']);
+            $members[] = $member;
+
+            $type = $i % 6 === 5 ? 'quarterly' : 'monthly';
+            $tier = $i % 5 === 2 ? 'vip' : 'standard';
+            $keeps = match (true) {
+                $i % 5 === 0 => 2,      // leaves after two memberships
+                $i % 7 === 3 => 3,
+                $i % 11 === 6 => 1,
+                default => 99,          // keeps renewing
+            };
+            $start = $today->subDays(175 - $i * 6);
+
+            for ($n = 0; $n < $keeps && $start->lte($today); $n++) {
+                $end = $start->addMonthsNoOverflow((int) config('fitsync.membership_months')[$type])->subDay();
+                $price = $gym->membershipPrice($type, $tier);
+                $m = GymMembership::create([
+                    'athlete_id' => $member->athlete_id, 'gym_id' => $gym->gym_id, 'membership_type' => $type, 'tier' => $tier, 'price' => $price,
+                    'start_date' => $start->toDateString(), 'end_date' => $end->toDateString(), 'status' => $end->lt($today) ? 'expired' : 'active',
+                ]);
+                $m->forceFill(['created_at' => $start->setTime(9, 0)->utc()])->save();
+                $paidAt = $start->setTime(9 + $i % 8, 15);
+                $this->paid($member, ['membership_id' => $m->membership_id], $price, $i % 3 ? 'card' : 'cash', $paidAt->gt(now()) ? now() : $paidAt->utc());
+
+                for ($d = $start; $d->lte($end) && $d->lt($today); $d = $d->addDay()) {
+                    $k = (int) $today->subDays(200)->diffInDays($d); // days since a fixed start, always positive
+                    if ($d->dayOfWeekIso === 5 || ($k + $i * 3) % $visitsEvery[$i % 6] !== 0) {
+                        continue;
+                    }
+                    $hour = min(22, $hours[$i % 12] + ($k % 5 === 0 ? 1 : 0));
+                    $at = $d->setTime($hour, ($k * 13 + $i * 7) % 60)->utc();
+                    $rows[] = ['gym_id' => $gym->gym_id, 'athlete_id' => $member->athlete_id, 'membership_id' => $m->membership_id,
+                        'check_in_time' => $at, 'created_at' => $at, 'updated_at' => $at];
+                }
+
+                // Some come back a few days late.
+                $start = $end->addDays($i % 4 === 1 ? 5 : 1);
+            }
+        }
+
+        foreach (array_chunk($rows, 200) as $chunk) {
+            GymAttendance::insert($chunk);
+        }
+
+        // [days from today in the weekly schedule, hour, minute, minutes, class, usual number of bookings, how much it varies]
+        $classes = [
+            [1, 7, 0, 60, ['title' => 'Morning Yoga', 'class_type' => 'yoga', 'level' => 'all', 'capacity' => 12, 'price' => 12000, 'room' => 'Studio 1'], 6, 5],
+            [1, 19, 0, 45, ['title' => 'HIIT Express', 'class_type' => 'hiit', 'level' => 'intermediate', 'capacity' => 15, 'price' => 15000, 'member_price' => 8000, 'room' => 'Main hall'], 12, 4],
+            [2, 17, 30, 50, ['title' => 'Small-group Pilates', 'class_type' => 'pilates', 'level' => 'beginner', 'capacity' => 2, 'price' => 25000, 'member_price' => 15000, 'room' => 'Studio 2'], 1, 2],
+            [4, 8, 0, 60, ['title' => 'Barbell Basics', 'class_type' => 'strength', 'level' => 'beginner', 'capacity' => 8, 'price' => 15000, 'member_price' => 0, 'room' => 'Weights area', 'coach_trainer_id' => $coach->trainer_id], 5, 4],
+            [5, 19, 0, 60, ['title' => 'Boxing Fundamentals', 'class_type' => 'boxing', 'level' => 'beginner', 'capacity' => 12, 'price' => 15000, 'room' => 'Main hall'], 4, 5],
+        ];
+
+        foreach (range(1, 8) as $week) {
+            foreach ($classes as $c => [$d, $h, $min, $len, $class, $usual, $varies]) {
+                $day = $today->addDays($d - 7 * $week);
+                // Leave the last two days for marking attendance by hand, and skip the yoga class the demo already has.
+                if ($day->gt($today->subDays(2)) || ($class['class_type'] === 'yoga' && $day->eq($today->subDays(6)))) {
+                    continue;
+                }
+                $slot = $this->slot(['gym_id' => $gym->gym_id] + $class, $day->setTime($h, $min), $len, 'in_person', $class['capacity']);
+                $count = min($class['capacity'], $usual + ($week * 3 + $c) % $varies);
+                for ($j = 0; $j < $count; $j++) {
+                    $member = $members[($week * 5 + $c * 7 + $j * 5) % count($members)];
+                    $this->booking($member, $slot, 'completed', $j % 3 ? 'card' : 'cash', ($week + $j + $c) % 9 === 0 ? 'missed' : 'attended');
+                }
+            }
+        }
     }
 
     private function slot(array $owner, CarbonImmutable $start, int $minutes, string $mode, int $capacity, string $status = 'open'): AvailabilitySlot
