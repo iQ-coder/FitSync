@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import api, { API_BASE, errorMessage } from '../services/api'
+import api, { API_BASE, downloadFile, errorMessage } from '../services/api'
 import { useAuth } from '../lib/auth'
 import { useNotify } from '../lib/notify'
 import { usePrefs } from '../lib/prefs'
@@ -35,6 +35,18 @@ export default function BookingCard({ booking, onChange, compact }) {
     if (!isAthlete) return t('The athlete gets the full {amount} back.', { amount })
     if (c.refund_now >= b.payment.amount) return t('You get the full {amount} back.', { amount })
     return t('This session starts in less than {hours} hours, so you get {refund} back out of {amount}.', { hours: c.free_hours, refund: money(c.refund_now), amount })
+  }
+
+  // Saved as a file inside the app: opening the link in a new tab left the installed app on a bare file page.
+  const addToCalendar = async () => {
+    setBusy('calendar')
+    try {
+      await downloadFile(new URL(API_BASE, window.location.href).origin + b.calendar_url, `fitsync-session-${b.booking_id}.ics`)
+    } catch (e) {
+      toast(t(errorMessage(e)), 'error')
+    } finally {
+      setBusy(null)
+    }
   }
 
   const act = async (key, fn, success) => {
@@ -164,9 +176,9 @@ export default function BookingCard({ booking, onChange, compact }) {
             </Button>
           )}
           {b.calendar_url && (
-            <a className="btn btn-subtle btn-sm" href={new URL(API_BASE, window.location.href).origin + b.calendar_url} target="_blank" rel="noreferrer">
+            <Button variant="subtle" size="sm" onClick={addToCalendar} busy={busy === 'calendar'}>
               {t('Add to calendar')}
-            </a>
+            </Button>
           )}
           {otherUserId && (
             <Button size="sm" variant="subtle" onClick={() => navigate(`/messages?user=${otherUserId}`)}>
