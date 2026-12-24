@@ -136,7 +136,7 @@ On a phone, use **Settings > Install the app** to put FitSync on the home screen
 
 ```bash
 cd backend
-php artisan test              # 166 feature tests, in-memory SQLite
+php artisan test              # 181 feature tests, in-memory SQLite
 ```
 
 ## Demo data
