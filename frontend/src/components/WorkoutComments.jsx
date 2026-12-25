@@ -41,7 +41,7 @@ export default function WorkoutComments({ url, comments, canComment, onChange })
         <ul className="plain-list comment-list">
           {comments.map((c) => (
             <li key={c.comment_id} className="comment">
-              <Avatar name={c.author || '?'} size={32} />
+              <Avatar name={c.author || '?'} src={c.author_photo_url} size={32} />
               <div className="grow">
                 <div className="row gap-sm wrap">
                   <strong>{c.author}</strong>

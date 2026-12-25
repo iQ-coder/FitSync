@@ -972,6 +972,44 @@ textarea.input {
   font-weight: 800;
 }
 
+.avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.profile-photo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+/* A file input that looks like a button but can still be reached with the keyboard. */
+.file-btn {
+  position: relative;
+}
+
+.file-btn.is-busy {
+  opacity: 0.5;
+}
+
+.file-btn:focus-within {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.sr-file {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 0;
+}
+
 .table-wrap {
   overflow-x: auto;
 }

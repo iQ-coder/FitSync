@@ -60,7 +60,7 @@ export default function DataAccess({ kind, requestsOnly = false }) {
       <div className="stack">
         {list.map((x) => (
           <div key={x.id} className="trainer-access">
-            <Avatar name={x.name} size={38} />
+            <Avatar name={x.name} src={x.photo_url} size={38} />
             <div className="trainer-access-name">
               <strong>{x.name}</strong>
               <span className="muted small">

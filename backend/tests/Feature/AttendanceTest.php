@@ -7,6 +7,7 @@ use App\Models\Booking;
 use App\Models\Gym;
 use App\Models\User;
 use App\Models\UserNotification;
+use App\Services\CheckInCode;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -163,5 +164,79 @@ class AttendanceTest extends TestCase
         Sanctum::actingAs($owner);
         $this->postJson("/api/owner/gyms/{$gym->gym_id}/check-in", ['code' => $code])->assertOk();
         $this->assertSame('attended', Booking::find($id)->attendance);
+        $this->assertNotNull(Booking::find($id)->checked_in_at);
+    }
+
+    private function codeOf(User $athlete): string
+    {
+        Sanctum::actingAs($athlete);
+
+        return $this->getJson('/api/check-in-code')->assertOk()->json('code');
+    }
+
+    private function scan(string $code, ?User $trainer = null): \Illuminate\Testing\TestResponse
+    {
+        Sanctum::actingAs($trainer ?? $this->trainer);
+
+        return $this->postJson('/api/trainer/check-in', ['code' => $code]);
+    }
+
+    public function test_trainer_scans_the_qr_code_of_the_athlete(): void
+    {
+        $athlete = $this->makeAthleteUser();
+        $slot = $this->slot();
+        $next = $this->slot([], ['start_time' => $slot->end_time, 'end_time' => $slot->end_time->addHour()]);
+        [$id, $nextId] = [$this->book($athlete, $slot), $this->book($athlete, $next)];
+        $this->getJson("/api/bookings/{$id}")->assertJsonPath('data.can_check_in', true);
+
+        $this->travelTo($slot->start_time->subMinutes(61));
+        $this->scan($this->codeOf($athlete))->assertStatus(409); // too early
+        $this->travelTo($slot->start_time->subMinutes(5));
+        $code = $this->codeOf($athlete);
+        $this->scan($code, $this->makeTrainer())->assertStatus(409); // somebody else's session
+        $this->scan($code.'0')->assertStatus(422);
+        $this->assertNull(Booking::find($id)->attendance);
+
+        $this->scan($code)->assertOk()->assertJsonPath('message', 'Checked in.')->assertJsonPath('athlete.name', $athlete->name);
+        $this->scan($code)->assertOk()->assertJsonPath('message', 'Already checked in.');
+        $this->assertSame('attended', Booking::find($id)->attendance);
+        $this->assertNull(Booking::find($nextId)->attendance); // a second scan does not use up the next session
+
+        $this->travelTo($slot->start_time->addMinute());
+        $codes = app(CheckInCode::class);
+        $this->scan($codes->make($athlete->athlete->athlete_id, $codes->window() - 2))->assertStatus(422); // an old screenshot
+        $this->getJson('/api/session-attendance')->assertJsonPath('sessions.0.people.0.checked_in', true);
+        Sanctum::actingAs($athlete);
+        $this->getJson("/api/bookings/{$id}")->assertJsonPath('data.can_check_in', false);
+        $this->postJson('/api/trainer/check-in', ['code' => $code])->assertForbidden();
+
+        $this->travelTo($next->start_time->addMinutes(5));
+        $this->scan($this->codeOf($athlete))->assertOk()->assertJsonPath('message', 'Checked in.');
+        $this->assertNotNull(Booking::find($nextId)->checked_in_at);
+    }
+
+    public function test_scan_corrects_a_wrong_mark_and_a_hand_mark_is_not_a_scan(): void
+    {
+        [$a, $b] = [$this->makeAthleteUser(), $this->makeAthleteUser()];
+        $slot = $this->slot();
+        [$first, $second] = [$this->book($a, $slot), $this->book($b, $slot)];
+        $this->travelTo($slot->start_time->addMinutes(10));
+
+        Sanctum::actingAs($this->trainer);
+        $this->mark($first, false)->assertOk();
+        $this->mark($second, true)->assertOk();
+        $this->scan($this->codeOf($a))->assertOk();
+        $this->assertSame('attended', Booking::find($first)->attendance);
+        $this->assertNull(Booking::find($second)->checked_in_at);
+    }
+
+    public function test_online_sessions_have_no_qr_check_in(): void
+    {
+        $athlete = $this->makeAthleteUser();
+        $slot = $this->slot([], ['session_mode' => 'online']);
+        $id = $this->book($athlete, $slot);
+        $this->getJson("/api/bookings/{$id}")->assertJsonPath('data.can_check_in', false);
+        $this->travelTo($slot->start_time->addMinute());
+        $this->scan($this->codeOf($athlete))->assertStatus(409);
     }
 }

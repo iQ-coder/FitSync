@@ -58,7 +58,7 @@ export function HealthCard({ athlete }) {
   return (
     <Card>
       <div className="profile-head">
-        <Avatar name={athlete.name} size={64} />
+        <Avatar name={athlete.name} src={athlete.photo_url} size={64} />
         <div>
           <h2>{athlete.name}</h2>
           <span className="muted small">{athlete.email}</span>
@@ -142,7 +142,7 @@ export function Trainees() {
                   <tr key={a.athlete_id} className="clickable" onClick={() => navigate(`/trainees/${a.athlete_id}`)}>
                     <td>
                       <div className="row gap-sm">
-                        <Avatar name={a.name} size={30} />
+                        <Avatar name={a.name} src={a.photo_url} size={30} />
                         <strong>{a.name}</strong>
                       </div>
                     </td>

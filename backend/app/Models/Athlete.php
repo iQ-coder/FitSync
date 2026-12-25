@@ -139,6 +139,7 @@ class Athlete extends Model
             'athlete_id' => $this->athlete_id,
             'user_id' => $this->user_id,
             'name' => $this->user?->name,
+            'photo_url' => $this->user?->photoUrl(),
             'email' => $this->user?->email,
             'gender' => $this->gender,
             'date_of_birth' => $this->date_of_birth?->format('Y-m-d'),

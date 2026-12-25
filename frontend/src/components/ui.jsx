@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useT } from '../lib/prefs'
 
 export function Page({ eyebrow, title, subtitle, actions, children }) {
@@ -251,7 +251,9 @@ export function StarInput({ value, onChange }) {
   )
 }
 
-export function Avatar({ name, size = 40 }) {
+/** The person's photo, or their initials when there is none or it cannot be loaded. */
+export function Avatar({ name, src, size = 40 }) {
+  const [broken, setBroken] = useState(null)
   const initials = (name || '?')
     .split(' ')
     .filter(Boolean)
@@ -261,7 +263,7 @@ export function Avatar({ name, size = 40 }) {
     .toUpperCase()
   return (
     <span className="avatar" style={{ width: size, height: size, fontSize: size * 0.38 }}>
-      {initials}
+      {src && src !== broken ? <img src={src} alt="" onError={() => setBroken(src)} /> : initials}
     </span>
   )
 }

@@ -48,7 +48,7 @@ function Thread({ userId, onSent }) {
       <div className="thread-head">
         {other && (
           <>
-            <Avatar name={other.name} size={36} />
+            <Avatar name={other.name} src={other.photo_url} size={36} />
             <div>
               <strong>{other.name}</strong>
               <div className="muted small">{t(ROLE_LABELS[other.role] || '')}</div>
@@ -114,7 +114,7 @@ export default function Messages() {
               className={`conversation ${String(c.user.id) === active ? 'active' : ''}`}
               onClick={() => navigate(`/messages?user=${c.user.id}`)}
             >
-              <Avatar name={c.user.name} size={38} />
+              <Avatar name={c.user.name} src={c.user.photo_url} size={38} />
               <div className="grow">
                 <div className="row between">
                   <strong>{c.user.name}</strong>

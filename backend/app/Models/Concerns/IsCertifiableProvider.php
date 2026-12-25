@@ -44,6 +44,7 @@ trait IsCertifiableProvider
             'id' => $this->getKey(),
             'user_id' => $this->user_id,
             'name' => $this->user?->name,
+            'photo_url' => $this->user?->photoUrl(),
             'specialty' => $this->specialtyLabel(),
             'location' => $this->location,
             'session_price' => (float) $this->session_price,

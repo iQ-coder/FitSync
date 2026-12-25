@@ -96,7 +96,7 @@ export default function Discover() {
           {results.map((r) => (
             <Link key={r.id} to={`${KINDS[kind].detail}/${r.id}`} className="card result-card">
               <div className="row gap">
-                <Avatar name={r.name} size={48} />
+                <Avatar name={r.name} src={r.photo_url} size={48} />
                 <div className="grow">
                   <div className="row gap-sm wrap">
                     <strong>{r.name}</strong>
@@ -204,7 +204,7 @@ export function ProviderDetail({ kind, id }) {
         <div className="grid grid-1-2">
           <Card>
             <div className="profile-head">
-              <Avatar name={p.name} size={72} />
+              <Avatar name={p.name} src={p.photo_url} size={72} />
               <div>
                 <h2>{p.name}</h2>
                 {p.verified && <Badge tone="green">✓ {t('Verified professional')}</Badge>}
@@ -290,7 +290,7 @@ export function GymDetail({ id }) {
                 <div className="list">
                   {g.trainers.map((tr) => (
                     <Link key={tr.id} to={`/trainers/${tr.id}`} className="row gap">
-                      <Avatar name={tr.name} size={32} />
+                      <Avatar name={tr.name} src={tr.photo_url} size={32} />
                       <span>{tr.name}</span>
                       <span className="muted small">{tr.specialty}</span>
                     </Link>

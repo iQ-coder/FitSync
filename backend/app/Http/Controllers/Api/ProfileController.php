@@ -9,6 +9,7 @@ use App\Services\Notifier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
@@ -71,6 +72,36 @@ class ProfileController extends Controller
             'message' => 'Profile updated.',
             'user' => AuthController::userData($user->fresh()),
         ]);
+    }
+
+    /** The app sends a small square picture; a new one replaces the old one. */
+    public function storePhoto(Request $request): JsonResponse
+    {
+        $request->validate([
+            'image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=1024,max_height=1024'],
+        ]);
+
+        $path = $request->file('image')->store('profile-photos', 'public');
+        abort_if($path === false, 500, 'The photo could not be saved.');
+
+        return $this->replacePhoto($request->user(), $path, 'Photo saved.');
+    }
+
+    public function destroyPhoto(Request $request): JsonResponse
+    {
+        return $this->replacePhoto($request->user(), null, 'Photo removed.');
+    }
+
+    private function replacePhoto(User $user, ?string $path, string $message): JsonResponse
+    {
+        $old = $user->photo_path;
+        $user->forceFill(['photo_path' => $path])->save();
+
+        if ($old) {
+            Storage::disk('public')->delete($old);
+        }
+
+        return response()->json(['message' => $message, 'user' => AuthController::userData($user->fresh())]);
     }
 
     /** Strict password policy (length, complexity) and expiry reset. */

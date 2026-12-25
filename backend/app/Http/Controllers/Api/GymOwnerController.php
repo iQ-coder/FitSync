@@ -454,7 +454,7 @@ class GymOwnerController extends Controller
             'check_in_time' => now(),
         ]);
         if ($session) {
-            $book->mark($session, true);
+            $book->mark($session, true, scanned: true);
         }
 
         return response()->json([

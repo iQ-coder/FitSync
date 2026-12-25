@@ -7,6 +7,7 @@ import { useNotify } from '../lib/notify'
 import { todayISO, usePrefs } from '../lib/prefs'
 import { PasswordRules } from './Auth'
 import { Alert, Button, Card, Field, Input, Page, Select, StatusBadge, Textarea } from '../components/ui'
+import ProfilePhoto from '../components/ProfilePhoto'
 import DataAccess from '../components/DataAccess'
 import { PushSetting } from '../components/PushSetting'
 
@@ -77,6 +78,7 @@ function ProfileForm() {
 
   return (
     <Card title={t('Profile')} subtitle={user.email}>
+      <ProfilePhoto />
       <form className="stack" onSubmit={submit}>
         <div className="grid grid-2">
           <Field label={t('Full name')} error={errors.name}>

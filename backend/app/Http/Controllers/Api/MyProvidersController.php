@@ -39,6 +39,7 @@ abstract class MyProvidersController extends Controller
         return response()->json(['data' => $providers->map(fn (Trainer|Nutritionist $p) => [
             'id' => $p->getKey(),
             'name' => $p->user?->name,
+            'photo_url' => $p->user?->photoUrl(),
             'specialty' => $p->specialtyLabel(),
             'verified' => $p->isApproved(),
             'status' => $p->pivot->status,

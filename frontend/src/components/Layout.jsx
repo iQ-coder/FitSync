@@ -206,7 +206,7 @@ function Topbar({ onMenu }) {
       </button>
       <NotificationBell />
       <div className="topbar-user">
-        <Avatar name={user?.name} size={34} />
+        <Avatar name={user?.name} src={user?.photo_url} size={34} />
         <div className="topbar-user-text">
           <strong>{user?.name}</strong>
           <span>{t(ROLE_LABELS[user?.role] || '')}</span>

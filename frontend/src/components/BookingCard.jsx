@@ -4,6 +4,7 @@ import { useAuth } from '../lib/auth'
 import { useNotify } from '../lib/notify'
 import { usePrefs } from '../lib/prefs'
 import { navigate } from '../lib/router'
+import CheckInQr from './CheckInQr'
 import { VipBadge } from './Vip'
 import { Badge, Button, Field, Modal, StarInput, StatusBadge, Textarea } from './ui'
 
@@ -17,6 +18,7 @@ export default function BookingCard({ booking, onChange, compact }) {
   const [reviewOpen, setReviewOpen] = useState(false)
   const [rejectOpen, setRejectOpen] = useState(false)
   const [cancelOpen, setCancelOpen] = useState(false)
+  const [qrOpen, setQrOpen] = useState(false)
   const [rating, setRating] = useState(5)
   const [text, setText] = useState('')
 
@@ -170,6 +172,9 @@ export default function BookingCard({ booking, onChange, compact }) {
             </>
           )}
 
+          {isAthlete && b.can_check_in && (
+            <Button size="sm" onClick={() => setQrOpen(true)}>⌗ {t('Check-in QR')}</Button>
+          )}
           {isAthlete && b.can_review && (
             <Button size="sm" onClick={() => setReviewOpen(true)}>
               {t('Rate session')}
@@ -192,6 +197,13 @@ export default function BookingCard({ booking, onChange, compact }) {
           )}
         </div>
       )}
+
+      <Modal open={qrOpen && Boolean(b.can_check_in)} title={t('Check-in QR')} onClose={() => { setQrOpen(false); onChange?.() }}>
+        <div className="stack">
+          <p className="muted m0 center">{t('Show this code when you arrive. It works from one hour before the session.')}</p>
+          <CheckInQr hint="Refreshes in {s}s" />
+        </div>
+      </Modal>
 
       <Modal
         open={reviewOpen}

@@ -48,7 +48,7 @@ export function Clients() {
                   <tr key={a.athlete_id} className="clickable" onClick={() => navigate(`/clients/${a.athlete_id}`)}>
                     <td>
                       <div className="row gap-sm">
-                        <Avatar name={a.name} size={30} />
+                        <Avatar name={a.name} src={a.photo_url} size={30} />
                         <strong>{a.name}</strong>
                       </div>
                     </td>

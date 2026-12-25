@@ -51,12 +51,17 @@ class AttendanceBook
             ->mapWithKeys(fn ($r) => [$r->athlete_id => ['came' => (int) $r->came, 'missed' => (int) $r->missed]]);
     }
 
-    public function mark(Booking $booking, bool $came): void
+    /** @param  bool  $scanned  the athlete's QR code was read, so they were really there */
+    public function mark(Booking $booking, bool $came, bool $scanned = false): void
     {
-        DB::transaction(function () use ($booking, $came) {
+        DB::transaction(function () use ($booking, $came, $scanned) {
             $b = Booking::whereKey($booking->booking_id)->lockForUpdate()->firstOrFail();
             $before = $b->attendance;
             $after = $came ? 'attended' : 'missed';
+
+            if ($scanned && ! $b->checked_in_at) {
+                $b->update(['checked_in_at' => now()]);
+            }
 
             if ($before === $after) {
                 return;

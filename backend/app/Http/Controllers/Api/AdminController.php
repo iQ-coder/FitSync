@@ -14,6 +14,7 @@ use App\Services\Notifier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -95,6 +96,8 @@ class AdminController extends Controller
             return response()->json(['message' => 'This is a shared demo account, so this is switched off.'], 403);
         }
 
+        $photo = $req->user->photo_path;
+
         DB::transaction(function () use ($req) {
             $user = $req->user;
 
@@ -103,6 +106,7 @@ class AdminController extends Controller
                 'name' => 'Deleted user',
                 'email' => 'deleted-'.$user->id.'-'.Str::lower(Str::random(8)).'@deleted.fitsync',
                 'phone' => null,
+                'photo_path' => null,
                 'is_active' => false,
                 'password' => Str::random(40),
             ])->save();
@@ -118,6 +122,10 @@ class AdminController extends Controller
 
             $req->update(['status' => 'approved', 'processed_at' => now()]);
         });
+
+        if ($photo) {
+            Storage::disk('public')->delete($photo);
+        }
 
         return response()->json(['message' => 'Account deleted (deactivated and anonymised).', 'data' => $req->fresh('user')]);
     }

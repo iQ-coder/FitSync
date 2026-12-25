@@ -23,7 +23,7 @@ class Booking extends Model
         'session_type', 'session_mode', 'scheduled_at', 'ends_at', 'price', 'price_type',
         'meeting_link', 'fallback_to_chat', 'started_at', 'status', 'cancel_reason',
         'reminded_day_at', 'reminded_hour_at', 'moved_at',
-        'attendance', 'attendance_marked_at',
+        'attendance', 'attendance_marked_at', 'checked_in_at',
     ];
 
     protected $casts = [
@@ -34,6 +34,7 @@ class Booking extends Model
         'reminded_hour_at' => 'datetime',
         'moved_at' => 'datetime',
         'attendance_marked_at' => 'datetime',
+        'checked_in_at' => 'datetime',
         'price' => 'decimal:2',
         'fallback_to_chat' => 'boolean',
     ];
@@ -175,6 +176,16 @@ class Booking extends Model
             && $this->ends_at->gte(now()->subDays(self::ATTENDANCE_DAYS));
     }
 
+    /** The athlete can show their QR code to the trainer or at the gym. */
+    public function canCheckIn(): bool
+    {
+        return $this->status === 'confirmed'
+            && $this->session_mode === 'in_person'
+            && ($this->trainer_id !== null || $this->gym_id !== null)
+            && $this->attendance !== 'attended'
+            && ! $this->hasEnded();
+    }
+
     public function canBeReviewed(): bool
     {
         return in_array($this->status, ['confirmed', 'completed'], true)
@@ -202,6 +213,7 @@ class Booking extends Model
             'status' => $this->status,
             'cancel_reason' => $this->cancel_reason,
             'attendance' => $this->attendance,
+            'can_check_in' => $this->canCheckIn(),
             'can_mark_attendance' => $this->canMarkAttendance(),
             'meeting_link' => $this->meeting_link,
             'fallback_to_chat' => $this->fallback_to_chat,

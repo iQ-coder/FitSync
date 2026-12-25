@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import api, { errorMessage } from '../services/api'
+import { useAuth } from '../lib/auth'
 import { useApi } from '../lib/hooks'
 import { useNotify } from '../lib/notify'
 import { usePrefs } from '../lib/prefs'
+import SessionCheckIn from '../components/SessionCheckIn'
 import { VipBadge } from '../components/Vip'
 import { Avatar, Badge, Button, Card, Empty, ErrorBox, Loader, Page } from '../components/ui'
 
@@ -12,6 +14,7 @@ const TYPES = { training: 'Training session', consultation: 'Consultation', gym_
 export default function Attendance() {
   const { t, dateTime, time } = usePrefs()
   const { toast } = useNotify()
+  const { user } = useAuth()
   const { data, loading, error, reload } = useApi('/session-attendance')
   const [busy, setBusy] = useState(null)
   const sessions = data?.sessions || []
@@ -36,6 +39,7 @@ export default function Attendance() {
       eyebrow={t('SESSION MANAGEMENT')}
       title={t('Attendance')}
       subtitle={t('Mark who came to your sessions. You can change it for two weeks after the session.')}
+      actions={user.role === 'trainer' && <SessionCheckIn onCheckedIn={reload} />}
     >
       <ErrorBox message={error} onRetry={reload} />
       {loading && !data && <Loader />}
@@ -62,12 +66,12 @@ export default function Attendance() {
               >
                 {s.people.map((p) => (
                   <div key={p.booking_id} className="attendance-person">
-                    <Avatar name={p.name} size={32} />
+                    <Avatar name={p.name} src={p.photo_url} size={32} />
                     <strong>{p.name} {p.price_type === 'vip' && <VipBadge />}</strong>
                     <div className="row gap-sm">
                       {/* The saved answer is a label, not a button: only the other one can still be chosen. */}
                       {p.attendance === 'attended' ? (
-                        <Badge tone="green">✓ {t('Came')}</Badge>
+                        <Badge tone="green">✓ {t(p.checked_in ? 'Came · QR scanned' : 'Came')}</Badge>
                       ) : (
                         <Button size="sm" variant="subtle" busy={busy === `${p.booking_id}true`} onClick={() => mark(p, true)}>
                           {t(p.attendance ? 'Change to “Came”' : 'Came')}

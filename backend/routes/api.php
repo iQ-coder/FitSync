@@ -71,6 +71,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/me', [AuthController::class, 'me']);
     Route::put('/me/profile', [ProfileController::class, 'update']);
+    Route::post('/me/photo', [ProfileController::class, 'storePhoto'])->middleware('throttle:20,1');
+    Route::delete('/me/photo', [ProfileController::class, 'destroyPhoto']);
     Route::put('/me/password', [ProfileController::class, 'changePassword']);
     Route::get('/me/deletion-request', [ProfileController::class, 'deletionRequest']);
     Route::post('/me/deletion-request', [ProfileController::class, 'requestDeletion']);
@@ -238,6 +240,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     |----------------------------------------------------------------------
     */
     Route::middleware('role:trainer')->prefix('trainer')->group(function () {
+        Route::post('/check-in', [AttendanceController::class, 'checkIn'])->middleware('throttle:120,1');
         Route::get('/trainees', [TrainerController::class, 'trainees']);
         Route::get('/trainees/{athleteId}', [TrainerController::class, 'trainee'])->whereNumber('athleteId');
         Route::get('/trainees/{athleteId}/workouts', [TrainerController::class, 'workouts'])->whereNumber('athleteId');

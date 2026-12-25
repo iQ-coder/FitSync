@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
@@ -47,6 +48,7 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'photo_path',
     ];
 
     protected function casts(): array
@@ -128,6 +130,11 @@ class User extends Authenticatable
         return $changedAt !== null && $changedAt->lt(now()->subDays($maxAge));
     }
 
+    public function photoUrl(): ?string
+    {
+        return $this->photo_path ? Storage::disk('public')->url($this->photo_path) : null;
+    }
+
     /** Public, safe representation used across the API. */
     public function toPublicArray(): array
     {
@@ -135,6 +142,7 @@ class User extends Authenticatable
             'id' => $this->id,
             'name' => $this->name,
             'role' => $this->role,
+            'photo_url' => $this->photoUrl(),
         ];
     }
 }

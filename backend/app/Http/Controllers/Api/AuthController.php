@@ -248,6 +248,7 @@ class AuthController extends Controller
             'name' => $user->name,
             'email' => $user->email,
             'phone' => $user->phone,
+            'photo_url' => $user->photoUrl(),
             'role' => $user->role,
             'locale' => $user->locale ?? 'en',
             'is_active' => (bool) $user->is_active,

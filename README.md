@@ -17,6 +17,7 @@ FitSync is a fitness platform built as a junior project at Al-Sham Private Unive
 
 - **Accounts and security**
   - Sign-up and sign-in with an email OTP code: 10-minute expiry, 5 attempts.
+  - Everyone can add a profile photo. It is cropped and made small on the device, which also removes hidden data such as the location.
   - Role-based access control. Providers must be certificate-verified before they appear in search.
   - Strict password policy: at least 8 characters with mixed case, a number and a symbol. Passwords expire after 180 days.
   - Medical conditions are encrypted at rest (AES-256 via Laravel's `encrypted` cast).
@@ -26,7 +27,7 @@ FitSync is a fitness platform built as a junior project at Al-Sham Private Unive
   - Time slots and booking with an online card or cash payment.
   - **Classes:** gyms and trainers publish group classes (name, type, level, coach, room, what to bring), and athletes see them on a weekly timetable.
   - Cancellation rule for card payments: free until 12 hours before the session, half back after that. The athlete gets everything back when the provider cancels or has moved the session.
-  - Attendance: trainers, nutritionists and gyms mark who came (a gym check-in does it automatically) and see who often misses their sessions.
+  - Attendance: trainers, nutritionists and gyms mark who came (a gym check-in does it automatically, and a trainer can scan the QR code on the athlete's booking) and see who often misses their sessions.
   - Two sessions at the same time cannot be booked. Athletes get a reminder the day before and one hour before, and can add a session to their phone's calendar.
   - When a slot is full, FitSync suggests other slots, and athletes can join a waiting list. A free seat is held for the first in line (VIP members of the gym come first) for up to 2 hours, then goes to the next.
   - Online sessions take place in Jitsi video rooms, with chat as a fallback.
@@ -136,7 +137,7 @@ On a phone, use **Settings > Install the app** to put FitSync on the home screen
 
 ```bash
 cd backend
-php artisan test              # 181 feature tests, in-memory SQLite
+php artisan test              # 188 feature tests, in-memory SQLite
 ```
 
 ## Demo data
