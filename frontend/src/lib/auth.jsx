@@ -52,6 +52,17 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener('fitsync:unauthorized', onUnauthorized)
   }, [signOutLocal])
 
+  // The login is shared by all tabs. When another tab signs in or out, reload,
+  // so this tab never shows one account while sending requests as another.
+  useEffect(() => {
+    const onStorage = (e) => {
+      // 'token' is TOKEN_KEY in services/api.js; key is null after localStorage.clear()
+      if (e.key === 'token' || e.key === null) window.location.reload()
+    }
+    window.addEventListener('storage', onStorage) // only fires for changes made by other tabs
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
+
   const value = useMemo(
     () => ({
       user,
