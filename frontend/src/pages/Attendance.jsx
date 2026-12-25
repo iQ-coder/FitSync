@@ -8,6 +8,9 @@ import { Avatar, Badge, Button, Card, Empty, ErrorBox, Loader, Page } from '../c
 
 const TYPES = { training: 'Training session', consultation: 'Consultation', gym_session: 'Gym session' }
 
+// The current choice cannot be pressed again, but should not look faded like other disabled buttons.
+const CHOSEN = { opacity: 1, cursor: 'default' }
+
 /** Providers mark who came to their sessions of the last two weeks. */
 export default function Attendance() {
   const { t, dateTime, time } = usePrefs()
@@ -65,10 +68,10 @@ export default function Attendance() {
                     <Avatar name={p.name} size={32} />
                     <strong>{p.name} {p.price_type === 'vip' && <VipBadge />}</strong>
                     <div className="row gap-sm">
-                      <Button size="sm" variant={p.attendance === 'attended' ? 'primary' : 'subtle'} aria-pressed={p.attendance === 'attended'} busy={busy === `${p.booking_id}true`} onClick={() => mark(p, true)}>
+                      <Button size="sm" variant={p.attendance === 'attended' ? 'primary' : 'subtle'} aria-pressed={p.attendance === 'attended'} disabled={p.attendance === 'attended'} style={p.attendance === 'attended' ? CHOSEN : undefined} busy={busy === `${p.booking_id}true`} onClick={() => mark(p, true)}>
                         {p.attendance === 'attended' && '✓ '}{t('Came')}
                       </Button>
-                      <Button size="sm" variant={p.attendance === 'missed' ? 'primary' : 'subtle'} aria-pressed={p.attendance === 'missed'} busy={busy === `${p.booking_id}false`} onClick={() => mark(p, false)}>
+                      <Button size="sm" variant={p.attendance === 'missed' ? 'primary' : 'subtle'} aria-pressed={p.attendance === 'missed'} disabled={p.attendance === 'missed'} style={p.attendance === 'missed' ? CHOSEN : undefined} busy={busy === `${p.booking_id}false`} onClick={() => mark(p, false)}>
                         {p.attendance === 'missed' && '✓ '}{t("Didn't come")}
                       </Button>
                     </div>
