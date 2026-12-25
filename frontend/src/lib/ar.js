@@ -1718,6 +1718,8 @@ const ar = {
   'Attended': 'حضر',
   'Missed': 'غاب',
   'Came': 'حضر',
+  'Change to “Came”': 'تغيير إلى «حضر»',
+  'Change to “Didn’t come”': 'تغيير إلى «لم يحضر»',
   'Didn\'t come': 'لم يحضر',
   'Attendance saved.': 'تم حفظ الحضور.',
   'Missed {n} of {total} sessions with you': 'غاب عن {n} من {total} جلسات معك',
